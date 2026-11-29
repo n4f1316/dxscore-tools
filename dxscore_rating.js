@@ -3125,7 +3125,7 @@
       let users, jackets;
       try {
         const [data, map] = await Promise.all([
-          fetch(RANKING_API + '?t=' + Date.now()).then((r) => r.json()),
+          fetch(RANKING_API + '?region=jp&t=' + Date.now()).then((r) => r.json()),
           loadJacketMap(),
         ]);
         if (!data.ok) throw new Error(data.error || 'ランキングを取得できませんでした。');

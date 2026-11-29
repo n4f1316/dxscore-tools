@@ -672,7 +672,7 @@
       const b = el('button', '', x.label);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(x.id === region));
-      b.onclick = () => { region = x.id; page = 1; renderTabs(); renderList(); };
+      b.onclick = () => switchRegion(x.id);
       rt.appendChild(b);
     });
     // 定数表のバージョンが複数あるときだけ切り替えを出す（地域ごと。全世界ではバージョンをまたいで並べる）
@@ -818,24 +818,56 @@
     $('listBox').replaceChildren(pager(totalPages, T('上')), list, pager(totalPages, T('下')));
   }
 
+  // 一覧は地域ごとに読み込む（全員分を一度に読まないので軽い）。一度読んだ地域はこのページの中で使い回す
+  const listByRegion = {};
+  async function fetchRegion(rg) {
+    if (listByRegion[rg]) return listByRegion[rg];
+    const res = await fetch(RANKING_API + '?' + (rg === 'all' ? '' : 'region=' + rg + '&') + 't=' + Date.now());
+    const data = await res.json();
+    if (!data.ok) throw new Error('bad response');
+    const list = (data.list || []).filter((r) => r && typeof r.name === 'string');
+    // 定数表のバージョンは、その地域でいちばん多いものを最初に表示
+    if (rg !== 'all' && !(rg in versionByRegion)) {
+      const count = {};
+      list.forEach((r) => { if (r.constVersion) count[r.constVersion] = (count[r.constVersion] || 0) + 1; });
+      versionByRegion[rg] = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
+    }
+    listByRegion[rg] = list;
+    return list;
+  }
+  const latestFormula = (list) => list.map((r) => r.formulaVersion).filter(Boolean).sort((a, b) => formulaNo(b) - formulaNo(a))[0] || null;
+  let switching = 0;
+  async function switchRegion(rg) {
+    const my = ++switching;
+    region = rg; page = 1;
+    renderTabs();
+    let list;
+    try {
+      list = await fetchRegion(rg);
+    } catch (e) {
+      if (my !== switching) return;
+      $('status').textContent = T('ランキングを読み込めませんでした。時間をおいて再読み込みしてください。');
+      $('status').classList.add('error');
+      return;
+    }
+    if (my !== switching) return; // 読み込み中に別の地域へ切り替えた
+    $('status').textContent = '';
+    $('status').classList.remove('error');
+    all = list;
+    formula = latestFormula(all);
+    renderTabs();
+    renderList();
+  }
+
   async function load() {
     try {
-      const res = await fetch(RANKING_API + '?t=' + Date.now());
-      const data = await res.json();
-      if (!data.ok) throw new Error('bad response');
-      all = (data.list || []).filter((r) => r && typeof r.name === 'string');
+      all = await fetchRegion(region);
     } catch (e) {
       $('status').textContent = T('ランキングを読み込めませんでした。時間をおいて再読み込みしてください。');
       $('status').classList.add('error');
       return;
     }
-    // 定数表のバージョンは、地域ごとにいちばん多いものを最初に表示
-    for (const rg of ['jp', 'intl']) {
-      const count = {};
-      all.filter((r) => regionOfRow(r) === rg).forEach((r) => { if (r.constVersion) count[r.constVersion] = (count[r.constVersion] || 0) + 1; });
-      versionByRegion[rg] = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
-    }
-    formula = all.map((r) => r.formulaVersion).filter(Boolean).sort((a, b) => formulaNo(b) - formulaNo(a))[0] || null;
+    formula = latestFormula(all);
     $('status').textContent = '';
     $('app').hidden = false;
     let timer = null;

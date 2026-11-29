@@ -775,7 +775,7 @@
 
   async function load() {
     try {
-      const res = await fetch(RANKING_API + '?t=' + Date.now());
+      const res = await fetch(RANKING_API + '?region=jp&t=' + Date.now());
       const data = await res.json();
       if (!data.ok) throw new Error('bad response');
       all = (data.list || []).filter((r) => r && typeof r.name === 'string');
