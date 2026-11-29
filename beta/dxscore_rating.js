@@ -248,7 +248,10 @@
 
   // ランキング（Google Apps Script の受け取り口と、ランキングのページ）
   const RANKING_API = 'https://2frate.want131611.workers.dev/';
-  const RANKING_PAGE = 'https://n4f1316.github.io/dxscore-tools/ranking.html';
+  // β版のランキング（正式版のランキングは日本版の記録だけを表示するため、International版の記録が見えない）
+  //   開いたときに、表示中の言語と、実行したサイトの地域のタブで表示する
+  const RANKING_PAGE_BASE = 'https://n4f1316.github.io/dxscore-tools/beta/ranking.html';
+  const rankingPageUrl = () => `${RANKING_PAGE_BASE}?lang=${LANG}&region=${REGION}`;
   const FORMULA_VERSION = 'v3'; // 計算式の版（計算式を変えたら上げる）。v2：☆6まで・☆5まで でも上限到達で +0.1、v3：希少ボーナス
   const USER_KEY = 'dxr-ranking-user'; // このブラウザで最後に使ったユーザー名（PINは保存しない）
   const FORM_KEY = 'dxr-ranking-form'; // このブラウザで最後に登録したときの表示名・匿名・ベスト枠公開の選択
@@ -2089,7 +2092,7 @@
         el('p', '', T('ランキングへの反映には少し時間がかかることがあります。')));
       const actions = el('div', 'dxr-actions');
       const link = el('a', '', T('ランキングを見る ›'));
-      link.href = RANKING_PAGE;
+      link.href = rankingPageUrl();
       link.target = '_blank';
       link.rel = 'noopener';
       const ok = el('button', 'primary', T('閉じる'));
@@ -3196,7 +3199,7 @@
     if (r.ok) {
       box.textContent = T('ランキングに自動で登録しました（{0}）。', settings.anonymous ? T('匿名#{0}', r.anonCode) : settings.displayName);
       const a = el('a', '', T('ランキングを見る ›'));
-      a.href = RANKING_PAGE;
+      a.href = rankingPageUrl();
       a.target = '_blank';
       a.rel = 'noopener';
       box.append(' ', a);

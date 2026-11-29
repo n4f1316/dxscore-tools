@@ -632,7 +632,9 @@
   ];
   const regionOfRow = (r) => (r.region === 'intl' || r.region === 'cn' ? r.region : 'jp');
   const REGION_TAG = { jp: 'JP', intl: 'INTL', cn: 'CN' };
-  let region = (window.I18N?.lang || 'ja') === 'ja' ? 'jp' : 'intl';
+  // 最初に表示する地域：URL の ?region=（2fRATE の「ランキングを見る」から開いたとき）→ なければ、日本語なら日本版、それ以外は International版
+  const regionParam = (() => { try { return new URLSearchParams(location.search).get('region'); } catch { return null; } })();
+  let region = REGIONS.some((x) => x.id === regionParam) ? regionParam : (window.I18N?.lang || 'ja') === 'ja' ? 'jp' : 'intl';
   // 定数表のバージョン（地域ごとに選ぶ。全世界では絞り込まない）
   const versionByRegion = {};
   const inRegion = (r) => region === 'all' || regionOfRow(r) === region;

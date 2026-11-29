@@ -8,8 +8,8 @@
 <link rel="icon" href="logo/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="logo/apple-touch-icon.png">
-<link rel="stylesheet" href="2frate.css?v=20261127d">
-<script src="2frate-i18n.js?v=20261127c"></script>
+<link rel="stylesheet" href="2frate.css?v=20261130a">
+<script src="2frate-i18n.js?v=20261130a"></script>
 <script src="2frate-theme.js?v=20261127a"></script>
 </head>
 <body class="pg-ranking">
@@ -624,14 +624,19 @@
 
   let all = [];
   let mode = MODES[0];
-  // 地域：jp（日本版）/ intl（International版）/ all（全世界）。日本語で見ている人は日本版、それ以外は International版から表示する
+  // 地域：jp（日本版）/ intl（International版）/ cn（中国版。連携アプリから登録）/ all（全世界）
+  //   日本語で見ている人は日本版、それ以外は International版から表示する
   const REGIONS = [
     { id: 'jp', label: T('日本版') },
     { id: 'intl', label: T('International版') },
+    { id: 'cn', label: T('中国版') },
     { id: 'all', label: T('全世界') },
   ];
-  const regionOfRow = (r) => (r.region === 'intl' ? 'intl' : 'jp');
-  let region = (window.I18N?.lang || 'ja') === 'ja' ? 'jp' : 'intl';
+  const regionOfRow = (r) => (r.region === 'intl' || r.region === 'cn' ? r.region : 'jp');
+  const REGION_TAG = { jp: 'JP', intl: 'INTL', cn: 'CN' };
+  // 最初に表示する地域：URL の ?region=（2fRATE の「ランキングを見る」から開いたとき）→ なければ、日本語なら日本版、それ以外は International版
+  const regionParam = (() => { try { return new URLSearchParams(location.search).get('region'); } catch { return null; } })();
+  let region = REGIONS.some((x) => x.id === regionParam) ? regionParam : (window.I18N?.lang || 'ja') === 'ja' ? 'jp' : 'intl';
   // 定数表のバージョン（地域ごとに選ぶ。全世界では絞り込まない）
   const versionByRegion = {};
   const inRegion = (r) => region === 'all' || regionOfRow(r) === region;
@@ -760,7 +765,7 @@
       const main = el('div');
       const nm = el('div', 'name' + (r.anonymous ? ' anon' : ''), r.name);
       // 全世界の表示では、名前の前に地域の印（JP / INTL）を付ける
-      if (region === 'all') nm.prepend(el('span', 'region-tag region-' + regionOfRow(r), regionOfRow(r) === 'intl' ? 'INTL' : 'JP'));
+      if (region === 'all') nm.prepend(el('span', 'region-tag region-' + regionOfRow(r), REGION_TAG[regionOfRow(r)]));
       main.append(nm, el('div', 'meta', T('更新 {0}', dateOf(r.updatedAt))));
       if (r.hasTop50 && r.id) {
         const bf = el('button', 'bf-open', T('ベスト枠を見る'));
