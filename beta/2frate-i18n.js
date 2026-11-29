@@ -1,6 +1,7 @@
 /* 2fRATE：表示する言語（日本語／English／한국어）の切り替え。各ページの <head> で、2frate-theme.js より前に読み込む。
    - 選んだ言語はブラウザ（localStorage）に保存し、次に開いたときもその言語にする
    - まだ選んでいないときは、ブラウザの言語が日本語なら日本語、韓国語なら韓国語、それ以外は英語
+   - URL に ?lang=ja / en / ko を付けると、その言語で開く（選んだのと同じ扱いで保存する。告知のリンクなどに使う）
    - ページの HTML は日本語のまま書き、英語・韓国語は下の辞書（日本語の文 → 訳）で差し替える
      （辞書は「要素の文字だけ（タグを除いたもの）」で引く。訳は HTML で書け、リンクなどを含められる）
      （同じ文でも場所によって訳の HTML を変えたいときは、要素に data-i18n="キー" を付けると、そのキーで引く）
@@ -19,7 +20,26 @@
     if (n.startsWith('ko')) return 'ko';
     return 'en';
   };
-  let lang = LANGS.some(([l]) => l === load()) ? load() : guess();
+  const save = (l) => { try { localStorage.setItem(KEY, l); } catch { /* 保存できない環境では、このページの間だけ切り替える */ } };
+  const known = (l) => LANGS.some(([c]) => c === l);
+  // URL の ?lang=（韓国の国コード kr でも韓国語にする）
+  const fromUrl = (() => {
+    try {
+      const v = String(new URLSearchParams(location.search).get('lang') || '').toLowerCase();
+      return v === 'kr' ? 'ko' : v;
+    } catch { return ''; }
+  })();
+  if (known(fromUrl)) save(fromUrl);
+  let lang = known(fromUrl) ? fromUrl : known(load()) ? load() : guess();
+  // URL に ?lang= が付いているときは、言語を切り替えたらそれも書き換える（読み込み直しても元の言語に戻らないように）
+  const syncUrl = () => {
+    try {
+      const u = new URL(location.href);
+      if (!u.searchParams.has('lang')) return;
+      u.searchParams.set('lang', lang);
+      history.replaceState(history.state, '', u);
+    } catch { /* 書き換えられなくても表示は切り替える */ }
+  };
 
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 
@@ -82,7 +102,8 @@
       sel.value = lang;
       sel.onchange = () => {
         lang = sel.value;
-        try { localStorage.setItem(KEY, lang); } catch { /* 保存できない環境では、このページの間だけ切り替える */ }
+        save(lang);
+        syncUrl();
         apply();
       };
       // 言語の欄と表示の切り替えボタンを横に並べる
