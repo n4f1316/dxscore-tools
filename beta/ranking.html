@@ -9,7 +9,7 @@
 <link rel="icon" href="logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="logo/apple-touch-icon.png">
 <link rel="stylesheet" href="2frate.css?v=20261130a">
-<script src="2frate-i18n.js?v=20261130b"></script>
+<script src="2frate-i18n.js?v=20261130c"></script>
 <script src="2frate-theme.js?v=20261130b"></script>
 </head>
 <body class="pg-ranking">
@@ -819,13 +819,23 @@
     $('listBox').replaceChildren(pager(totalPages, T('上')), list, pager(totalPages, T('下')));
   }
 
+  // 読み込めなかった原因を、見当がつく短い文にする
+  const reasonOf = (e) => {
+    const m = String((e && e.message) || e || '');
+    if (e && e.name === 'TypeError') return T('サーバーに接続できませんでした');
+    if (e && e.name === 'SyntaxError') return T('ファイルの中身を読み取れませんでした');
+    if (m === 'HTTP 404') return T('ファイルが見つかりませんでした（HTTP 404）');
+    return m;
+  };
   // 一覧は地域ごとに読み込む（全員分を一度に読まないので軽い）。一度読んだ地域はこのページの中で使い回す
   const listByRegion = {};
   async function fetchRegion(rg) {
     if (listByRegion[rg]) return listByRegion[rg];
     const res = await fetch(RANKING_API + '?' + (rg === 'all' ? '' : 'region=' + rg + '&') + 't=' + Date.now());
-    const data = await res.json();
-    if (!data.ok) throw new Error('bad response');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    let data;
+    try { data = await res.json(); } catch { throw new Error(T('サーバーからの応答を読み取れませんでした')); }
+    if (!data.ok) throw new Error(data.error || T('サーバーからの応答を読み取れませんでした'));
     const list = (data.list || []).filter((r) => r && typeof r.name === 'string');
     // 定数表のバージョンは、その地域でいちばん多いものを最初に表示
     if (rg !== 'all' && !(rg in versionByRegion)) {
@@ -847,7 +857,7 @@
       list = await fetchRegion(rg);
     } catch (e) {
       if (my !== switching) return;
-      $('status').textContent = T('ランキングを読み込めませんでした。時間をおいて再読み込みしてください。');
+      $('status').textContent = T('ランキングを読み込めませんでした。時間をおいて再読み込みしてください。') + (window.I18N && I18N.lang !== 'ja' ? ' ' : '') + T('（原因：{0}）', reasonOf(e));
       $('status').classList.add('error');
       return;
     }
@@ -864,7 +874,7 @@
     try {
       all = await fetchRegion(region);
     } catch (e) {
-      $('status').textContent = T('ランキングを読み込めませんでした。時間をおいて再読み込みしてください。');
+      $('status').textContent = T('ランキングを読み込めませんでした。時間をおいて再読み込みしてください。') + (window.I18N && I18N.lang !== 'ja' ? ' ' : '') + T('（原因：{0}）', reasonOf(e));
       $('status').classList.add('error');
       return;
     }

@@ -9,7 +9,7 @@
 <link rel="icon" href="logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="logo/apple-touch-icon.png">
 <link rel="stylesheet" href="2frate.css?v=20261127e">
-<script src="2frate-i18n.js?v=20261130b"></script>
+<script src="2frate-i18n.js?v=20261130c"></script>
 <script src="2frate-theme.js?v=20261130b"></script>
 </head>
 <body class="pg-calc">
@@ -149,8 +149,22 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
+  // 読み込めなかったときは null を返し、原因を loadErrors に残す（画面に原因を出すため）
+  const loadErrors = {};
   const fetchJson = (url) =>
-    fetch(url + '?' + Date.now()).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+    fetch(url + '?' + Date.now())
+      .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .catch((e) => { loadErrors[url] = e; return null; });
+  // 読み込めなかった原因を、見当がつく短い文にする
+  const reasonOf = (e) => {
+    const m = String((e && e.message) || e || '');
+    if (e && e.name === 'TypeError') return T('サーバーに接続できませんでした');
+    if (e && e.name === 'SyntaxError') return T('ファイルの中身を読み取れませんでした');
+    if (m === 'HTTP 404') return T('ファイルが見つかりませんでした（HTTP 404）');
+    return m;
+  };
+  const absUrl = (u) => { try { return new URL(u, location.href).href; } catch { return u; } };
+
 
   // 定数 → レベル表記（13.0〜13.5 は「13」、13.6〜13.9 は「13+」。6以下は整数）
   function levelOfConst(c) {
@@ -412,7 +426,7 @@
       fetchJson(CONST_URL), fetchJson(JACKETS_URL), fetchJson(OVERRIDES_URL),
     ]);
     if (!consts) {
-      $('status').textContent = T('譜面定数表を読み込めませんでした。');
+      $('status').textContent = T('譜面定数表を読み込めませんでした。') + (window.I18N && I18N.lang !== 'ja' ? ' ' : '') + T('（原因：{0}／{1}）', reasonOf(loadErrors[CONST_URL]), absUrl(CONST_URL));
       $('status').classList.add('error');
       return;
     }

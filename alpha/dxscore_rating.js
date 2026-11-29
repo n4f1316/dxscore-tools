@@ -498,6 +498,10 @@
     button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .dxr-status { margin: 10px 0 0; color: var(--sub); font-size: 13px; }
     .dxr-status.is-error { color: var(--err); font-weight: 700; }
+    .dxr-errbox details { margin-top: 6px; font-size: 12px; color: var(--sub); }
+    .dxr-errbox summary { cursor: pointer; }
+    .dxr-errbox pre { margin: 6px 0; padding: 8px; border: 1px solid var(--line); background: var(--panel); white-space: pre-wrap; word-break: break-all; font: 11px/1.5 ui-monospace, monospace; color: var(--ink); }
+    .dxr-errbox button { font-size: 12px; padding: 2px 10px; }
     a { color: var(--accent); }
 
     /* プレイヤー情報（アイコン・称号・名前） */
@@ -894,8 +898,9 @@
     top.append(title, btns);
 
     const status = el('p', 'dxr-status');
+    const errBox = el('div', 'dxr-errbox'); // エラーの詳しい情報（不具合の報告用）
     const body = el('div');
-    wrap.append(top, status, body);
+    wrap.append(top, status, errBox, body);
     root.append(style, el('div', 'dxr-bg'), wrap);
     document.body.appendChild(host);
 
@@ -908,8 +913,41 @@
       status: (t, isError = false) => {
         status.textContent = t;
         status.classList.toggle('is-error', isError);
+        errBox.replaceChildren();
+      },
+      // エラーを表示する：原因の見当がつく文と、不具合の報告に使える詳しい情報（場面・内容・ページ・版など）
+      //   詳しい情報は画面に出すだけで、どこにも送らない
+      error: (e, step) => {
+        status.textContent = T('エラー: ') + describeError(e);
+        status.classList.add('is-error');
+        const lines = [
+          `${T('場面')}: ${step || '-'}`,
+          `${T('内容')}: ${e && e.name ? e.name + ': ' : ''}${String((e && e.message) || e || '')}`,
+          `${T('実行したページ')}: ${location.origin}${location.pathname}`,
+          `${T('版')}: 2fRATE ${EDITION} / ${FORMULA_VERSION} / ${(CONST_URL.match(/maimai_consts_([^/]+)\.json/) || [])[1] || '-'} / ${REGION}`, // i18n-ok
+          `${T('日時')}: ${new Date().toISOString()}`,
+          `${T('ブラウザ')}: ${navigator.userAgent}`,
+        ];
+        const det = el('details');
+        const pre = el('pre', '', lines.join('\n'));
+        const copy = el('button', '', T('コピー'));
+        copy.type = 'button';
+        copy.onclick = () => {
+          navigator.clipboard?.writeText(pre.textContent).then(() => { copy.textContent = T('コピーしました'); }).catch(() => {});
+        };
+        det.append(el('summary', '', T('エラーの詳しい情報（不具合の報告用）')), el('div', '', T('Discord で報告するときは、この内容を貼り付けてください。')), pre, copy);
+        errBox.replaceChildren(det);
       },
     };
+  }
+
+  // エラーの文を、原因の見当がつく形にする（通信できないときなど、ブラウザの英語の文のままでは分かりにくいもの）
+  function describeError(e) {
+    const m = String((e && e.message) || e || '');
+    if (e && e.name === 'TypeError' && /fetch|network|load failed/i.test(m)) {
+      return T('通信できませんでした。インターネットの接続を確認して、もう一度実行してください。');
+    }
+    return m;
   }
 
   function starClass(stars) {
@@ -1043,6 +1081,10 @@
     if (here.name) return here;
     const res = await fetch(PLAYER_URL, { credentials: 'same-origin' });
     if (!res.ok) throw new Error(T('maimaiでらっくすNET に接続できませんでした（HTTP {0}）。', res.status));
+    // メンテナンス中やエラーのときは、エラー画面に転送される
+    if (res.redirected && /\/error/.test(res.url)) {
+      throw new Error(T('maimaiでらっくすNET がメンテナンス中か、エラーが起きているようです。時間をおいてもう一度実行してください。'));
+    }
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
     const got = readProfile(doc);
     if ((res.redirected && !res.url.includes('/home')) || !got.name) {
@@ -2665,7 +2707,7 @@
         show();
         btn.textContent = T('もう一度集計する');
       } catch (e) {
-        msg.textContent = T('エラー: ') + e.message;
+        msg.textContent = T('エラー: ') + describeError(e);
         msg.classList.add('is-error');
         console.error(e);
       } finally {
@@ -2932,7 +2974,7 @@
           recOut.replaceChildren(savedRecordView(rec, profile, jackets));
         } catch (e) {
           recBtn.disabled = false;
-          recOut.replaceChildren(el('p', 'dxr-err', T('エラー: ') + e.message));
+          recOut.replaceChildren(el('p', 'dxr-err', T('エラー: ') + describeError(e)));
         }
       };
 
@@ -3197,7 +3239,7 @@
         showRun(run);
         btn.textContent = T('最新のスコアで計算し直す');
       } catch (e) {
-        msg.textContent = T('エラー: ') + e.message;
+        msg.textContent = T('エラー: ') + describeError(e);
         msg.classList.add('is-error');
         console.error(e);
       } finally {
@@ -3381,7 +3423,7 @@
     card.append(
       el('h3', '', T('保存済みのデータから表示（検証用）')),
       el('p', 'dxr-card-desc', T('ランキングに保存されているベスト枠（公開している人のみ）から、レート対象曲の一覧と画像を作ります。') +
-        T('ログインは不要です。称号は保存していないため、画像に載せたい場合は下の欄に入力してください。')));
+        (LANG === 'ja' ? '' : ' ') + T('ログインは不要です。称号は保存していないため、画像に載せたい場合は下の欄に入力してください。')));
     const msg = el('p', 'dxr-card-desc', T('ランキングを読み込み中…'));
     card.appendChild(msg);
     ui.body.replaceChildren(card);
@@ -3392,7 +3434,10 @@
       let users, jackets;
       try {
         const [data, map] = await Promise.all([
-          fetch(RANKING_API + '?t=' + Date.now()).then((r) => r.json()),
+          fetch(RANKING_API + '?t=' + Date.now()).then((r) => {
+            if (!r.ok) throw new Error(T('ランキングのサーバーに接続できませんでした（HTTP {0}）。', r.status));
+            return r.json();
+          }),
           loadJacketMap(),
         ]);
         if (!data.ok) throw new Error(data.error || T('ランキングを取得できませんでした。'));
@@ -3400,7 +3445,7 @@
         if (!users.length) throw new Error(T('ベスト枠を公開している記録がありません。'));
         jackets = map;
       } catch (e) {
-        msg.textContent = T('エラー: ') + e.message;
+        msg.textContent = T('エラー: ') + describeError(e);
         msg.className = 'dxr-err';
         console.error(e);
         return;
@@ -3491,7 +3536,7 @@
           out.replaceChildren(rateRow, layoutSel.el, share, opt, buildList(result.top, mode, jackets));
         } catch (e) {
           if (my !== showId) return;
-          const err = el('p', 'dxr-err', T('エラー: ') + e.message);
+          const err = el('p', 'dxr-err', T('エラー: ') + describeError(e));
           out.replaceChildren(err);
           console.error(e);
         }
@@ -3529,8 +3574,21 @@
     return;
   }
 
+  // maimaiでらっくすNET 以外のページで実行したとき：開いているページに合わせて、どこで実行すればよいかを伝える
   if (!(location.hostname in NET_SITES)) {
-    alert(T('maimaiでらっくすNET（日本版：maimaidx.jp／International版：maimaidx-eng.com）にログインした状態で実行してください。'));
+    const host = location.hostname || location.protocol;
+    const where = /(^|\.)maimai\.sega\.(jp|com)$|^info-maimai\.sega\.jp$/.test(host)
+      ? T('ここは maimai の公式情報サイトです。maimaiでらっくすNET（日本版：maimaidx.jp／International版：maimaidx-eng.com）を開いて、ログインしてから実行してください。')
+      : /github\.io$/.test(host)
+        ? T('ここは 2fRATE のサイトです。ブックマークは、maimaiでらっくすNET（日本版：maimaidx.jp／International版：maimaidx-eng.com）にログインしたページで実行してください。')
+        : /wahlap/.test(host)
+          ? T('中国版（舞萌DX）には、まだ対応していません。')
+          // International版は、ログインのときに SEGA ID のログイン画面（am-all.net）に移る
+          : /am-all\.net$|(^|\.)sega\.(jp|com)$/.test(host)
+            ? T('ここはログインの画面です。ログインを済ませて maimaiでらっくすNET のページ（日本版：maimaidx.jp／International版：maimaidx-eng.com）に戻ってから実行してください。')
+          : T('いま開いているページ（{0}）では実行できません。', host) + '\n'
+            + T('maimaiでらっくすNET（日本版：maimaidx.jp／International版：maimaidx-eng.com）にログインした状態で実行してください。');
+    alert(where);
     return;
   }
 
@@ -3542,7 +3600,7 @@
     ui.status(T('ログイン状態を確認中…'));
     profile = await getPlayerProfile();
   } catch (e) {
-    ui.status(T('エラー: ') + e.message, true);
+    ui.error(e, T('ログインの確認'));
     console.error(e);
     renderOffline(ui); // α版：ログインできないときは、保存済みのデータからの表示（検証用）を出す
     return;
@@ -3588,7 +3646,7 @@
       autoUpload(ui, profile, run.results, run.counts, run.scored);
     } catch (e) {
       if (left()) return;
-      ui.status(T('エラー: ') + e.message, true);
+      ui.error(e, T('レートの計算'));
       console.error(e);
     }
   }
@@ -3604,7 +3662,7 @@
       renderResult(ui, profile, run.results.map((r) => ({ ...r, bonus })), run.info, run.jackets, { bonus, bonusCounts: run.bonusCounts });
     } catch (e) {
       if (left()) return;
-      ui.status(T('エラー: ') + e.message, true);
+      ui.error(e, T('レートの計算（{0}）', bonus.title));
       console.error(e);
     }
   }
@@ -4034,7 +4092,28 @@
       "レートの値が正しくありません。": "The rating values are not valid.",
       "対応していない操作です。": "This operation is not supported.",
       "自動登録の設定が無効になっています。マイページで自動登録を設定し直してください。": "Auto upload is no longer valid. Please set it up again in My Page.",
-      "送信内容を読み取れませんでした。": "Could not read the request."
+      "送信内容を読み取れませんでした。": "Could not read the request.",
+      "エラーの詳しい情報（不具合の報告用）": "Error details (for bug reports)",
+      "場面": "Step",
+      "内容": "Message",
+      "実行したページ": "Page",
+      "版": "Version",
+      "日時": "Time",
+      "ブラウザ": "Browser",
+      "コピー": "Copy",
+      "コピーしました": "Copied",
+      "Discord で報告するときは、この内容を貼り付けてください。": "When reporting on Discord, please paste this information.",
+      "通信できませんでした。インターネットの接続を確認して、もう一度実行してください。": "Could not connect. Please check your internet connection and run it again.",
+      "maimaiでらっくすNET がメンテナンス中か、エラーが起きているようです。時間をおいてもう一度実行してください。": "maimai DX NET seems to be under maintenance or showing an error. Please try again later.",
+      "ログインの確認": "Login check",
+      "レートの計算": "Rating calculation",
+      "レートの計算（{0}）": "Rating calculation ({0})",
+      "ここは maimai の公式情報サイトです。maimaiでらっくすNET（日本版：maimaidx.jp／International版：maimaidx-eng.com）を開いて、ログインしてから実行してください。": "This is the official maimai information site. Open maimai DX NET (Japan: maimaidx.jp / International: maimaidx-eng.com), log in, and run it there.",
+      "ここは 2fRATE のサイトです。ブックマークは、maimaiでらっくすNET（日本版：maimaidx.jp／International版：maimaidx-eng.com）にログインしたページで実行してください。": "This is the 2fRATE site. Run the bookmark on a maimai DX NET page (Japan: maimaidx.jp / International: maimaidx-eng.com) while logged in.",
+      "中国版（舞萌DX）には、まだ対応していません。": "The Chinese version (舞萌DX) is not supported yet.",
+      "いま開いているページ（{0}）では実行できません。": "It cannot run on this page ({0}).",
+      "ランキングのサーバーに接続できませんでした（HTTP {0}）。": "Could not connect to the ranking server (HTTP {0}).",
+      "ここはログインの画面です。ログインを済ませて maimaiでらっくすNET のページ（日本版：maimaidx.jp／International版：maimaidx-eng.com）に戻ってから実行してください。": "This is a login page. Finish logging in, go back to a maimai DX NET page (Japan: maimaidx.jp / International: maimaidx-eng.com), and run it there."
      },
      "ko": {
       "α版": "알파판",
@@ -4335,7 +4414,28 @@
       "レートの値が正しくありません。": "레이트 값이 올바르지 않습니다.",
       "対応していない操作です。": "지원하지 않는 작업입니다.",
       "自動登録の設定が無効になっています。マイページで自動登録を設定し直してください。": "자동 등록 설정이 무효가 되었습니다. 마이페이지에서 자동 등록을 다시 설정하세요.",
-      "送信内容を読み取れませんでした。": "전송 내용을 읽지 못했습니다."
+      "送信内容を読み取れませんでした。": "전송 내용을 읽지 못했습니다.",
+      "エラーの詳しい情報（不具合の報告用）": "오류 상세 정보(버그 신고용)",
+      "場面": "단계",
+      "内容": "내용",
+      "実行したページ": "실행한 페이지",
+      "版": "버전",
+      "日時": "일시",
+      "ブラウザ": "브라우저",
+      "コピー": "복사",
+      "コピーしました": "복사했습니다",
+      "Discord で報告するときは、この内容を貼り付けてください。": "Discord에 신고할 때는 이 내용을 붙여 넣어 주세요.",
+      "通信できませんでした。インターネットの接続を確認して、もう一度実行してください。": "통신하지 못했습니다. 인터넷 연결을 확인하고 다시 실행해 주세요.",
+      "maimaiでらっくすNET がメンテナンス中か、エラーが起きているようです。時間をおいてもう一度実行してください。": "maimai DX NET이 점검 중이거나 오류가 발생한 것 같습니다. 잠시 후 다시 실행해 주세요.",
+      "ログインの確認": "로그인 확인",
+      "レートの計算": "레이트 계산",
+      "レートの計算（{0}）": "레이트 계산({0})",
+      "ここは maimai の公式情報サイトです。maimaiでらっくすNET（日本版：maimaidx.jp／International版：maimaidx-eng.com）を開いて、ログインしてから実行してください。": "여기는 maimai 공식 정보 사이트입니다. maimai DX NET(일본판: maimaidx.jp / 인터내셔널판: maimaidx-eng.com)을 열고 로그인한 다음 실행해 주세요.",
+      "ここは 2fRATE のサイトです。ブックマークは、maimaiでらっくすNET（日本版：maimaidx.jp／International版：maimaidx-eng.com）にログインしたページで実行してください。": "여기는 2fRATE 사이트입니다. 북마크는 maimai DX NET(일본판: maimaidx.jp / 인터내셔널판: maimaidx-eng.com)에 로그인한 페이지에서 실행해 주세요.",
+      "中国版（舞萌DX）には、まだ対応していません。": "중국판(舞萌DX)은 아직 지원하지 않습니다.",
+      "いま開いているページ（{0}）では実行できません。": "지금 열려 있는 페이지({0})에서는 실행할 수 없습니다.",
+      "ランキングのサーバーに接続できませんでした（HTTP {0}）。": "랭킹 서버에 연결하지 못했습니다(HTTP {0}).",
+      "ここはログインの画面です。ログインを済ませて maimaiでらっくすNET のページ（日本版：maimaidx.jp／International版：maimaidx-eng.com）に戻ってから実行してください。": "여기는 로그인 화면입니다. 로그인을 마치고 maimai DX NET 페이지(일본판: maimaidx.jp / 인터내셔널판: maimaidx-eng.com)로 돌아간 다음 실행해 주세요."
      }
     };
   }
