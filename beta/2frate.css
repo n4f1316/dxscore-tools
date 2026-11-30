@@ -32,6 +32,8 @@ html[data-theme="dark"] {
 html { background: var(--bg); }
 body { margin: 0; color: var(--ink); font: 14px/1.6 "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+/* 中国語のときは簡体字のフォントを使う（Noto Sans JP には簡体字だけの字がないため） */
+html:lang(zh-CN) body { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
 /* 背景のリング：右上と左下。文字のある部分は地色つきの箱（.list など）で囲むので、その後ろに見える */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: var(--rings) top right no-repeat, var(--rings2) bottom left no-repeat; }

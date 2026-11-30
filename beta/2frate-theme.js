@@ -29,6 +29,7 @@ window.tnum = (node) => {
     ja: { dark: '表示：ダーク', light: '表示：ライト', hint: '（押すと切り替え）' },
     en: { dark: 'Theme: Dark', light: 'Theme: Light', hint: ' (tap to switch)' },
     ko: { dark: '화면: 다크', light: '화면: 라이트', hint: ' (눌러서 전환)' },
+    zh: { dark: '显示：深色', light: '显示：浅色', hint: '（点击切换）' },
   };
   const words = () => LABELS[window.I18N?.lang] || LABELS.ja;
   const label = () => words()[current()];
