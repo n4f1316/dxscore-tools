@@ -7,8 +7,9 @@
 <link rel="icon" href="logo/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="logo/apple-touch-icon.png">
-<link rel="stylesheet" href="2frate.css?v=20261116g">
-<script src="2frate-theme.js?v=20261116g"></script>
+<link rel="stylesheet" href="2frate.css?v=20261130r">
+<script src="2frate-i18n.js?v=20261130r"></script>
+<script src="2frate-theme.js?v=20261130r"></script>
 </head>
 <body class="pg-viewer">
 <div class="wrap">
@@ -46,8 +47,23 @@
 (() => {
   'use strict';
 
+  // 表示する言語（2frate-i18n.js）。文の中の {0} {1} … は2つ目以降の値に置き換わる
+  const T = (ja, ...args) => {
+    const s = window.I18N ? I18N.t(ja) : ja;
+    return args.length ? s.replace(/\{(\d+)\}/g, (m, i) => String(args[Number(i)])) : s;
+  };
+  // 言語を切り替えたら、ページの処理で作った文も変わるように読み込み直す
+  const startLang = window.I18N?.lang;
+  document.addEventListener('2frate-lang', (e) => { if (e.detail.lang !== startLang) location.reload(); });
+  // 入力欄の案内（placeholder）と、読み上げ用の名前（aria-label）は、ここで言語に合わせる
+  document.addEventListener('DOMContentLoaded', () => {
+    if ($('app').hidden && !$('status').classList.contains('error')) $('status').textContent = T('データを読み込み中…');
+    $('search').placeholder = T('曲名で絞り込み');
+    document.querySelectorAll('[aria-label]').forEach((e) => e.setAttribute('aria-label', T(e.getAttribute('aria-label'))));
+  });
+
   // ===== 設定 =====
-  const RESULTS_DIR = 'ranking/';                 // このページと同じ場所の ranking フォルダ
+  const RESULTS_DIR = 'ranking/';                    // このページと同じ場所の ranking フォルダ
   const JACKETS_URL = 'maimai_jackets.json';      // ジャケット対応表
   const OVERRIDES_URL = 'jacket_overrides.json';  // 同名曲でレベルも同じ譜面の手動対応表
   // ジャケット画像の置き場所（上から順に試す）
@@ -115,8 +131,22 @@
     const hits = v.filter((c) => c[k]?.[diffIdx] === level);
     return hits.length === 1 ? { img: hits[0].img, genre: hits[0].genre } : null;
   }
+  // 読み込めなかったときは null を返し、原因を loadErrors に残す（画面に原因を出すため）
+  const loadErrors = {};
   const fetchJson = (url) =>
-    fetch(url + '?' + Date.now()).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+    fetch(url + '?' + Date.now())
+      .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .catch((e) => { loadErrors[url] = e; return null; });
+  // 読み込めなかった原因を、見当がつく短い文にする
+  const reasonOf = (e) => {
+    const m = String((e && e.message) || e || '');
+    if (e && e.name === 'TypeError') return T('サーバーに接続できませんでした');
+    if (e && e.name === 'SyntaxError') return T('ファイルの中身を読み取れませんでした');
+    if (m === 'HTTP 404') return T('ファイルが見つかりませんでした（HTTP 404）');
+    return m;
+  };
+  const absUrl = (u) => { try { return new URL(u, location.href).href; } catch { return u; } };
+
 
   // ===== 状態 =====
   let all = [];        // いま表示している時点のデータ
@@ -171,7 +201,8 @@
   let page = 1;
   let sortKey = 'avgPct';
   let sortDir = -1;
-  const SORTS = { avgPct: '平均', maxCount: '☆7', star6Count: '☆6' };
+  const SORTS = { avgPct: T('平均'), maxCount: '☆7', star6Count: '☆6' };
+  const LATEST = T('最新'); // 「最新」の時点の名前（グラフの目盛りでも使う）
   let rareMax = null; // 希少ボーナスの絞り込み：null＝すべて、20 / 10 / 3＝☆6以上がその人数以下の譜面だけ
   // 2fRATE の希少ボーナス：上位100人のうち☆6以上（☆6＋☆7）が少ない譜面は、☆6以上で達成すると
   // 「☆7まで」「☆6まで」の単曲レート値に加算される（20人以下 +0.05、10人以下 +0.10、3人以下 +0.15）
@@ -221,9 +252,9 @@
     st.replaceChildren();
     if (!snapDates.length) { st.hidden = true; return; }
     st.hidden = false;
-    st.appendChild(el('span', 'snap-label', '時点'));
+    st.appendChild(el('span', 'snap-label', T('時点')));
     [null, ...snapDates].forEach((d) => {
-      const b = el('button', '', d === null ? '最新' : d.replace(/-/g, '/'));
+      const b = el('button', '', d === null ? LATEST : d.replace(/-/g, '/'));
       b.type = 'button';
       b.setAttribute('aria-pressed', String(d === currentSnap));
       b.onclick = () => {
@@ -248,7 +279,7 @@
     pts.sort((a, b) => (a.date < b.date ? -1 : 1));
     const now = latest.find((y) => chartKey(y) === key);
     const same = (a, b) => ['top1', 'row50', 'row100', 'avgPct', 'maxCount', 'star6Count'].every((f) => a[f] === b[f]);
-    if (now && (!pts.length || !same(pts[pts.length - 1].r, now))) pts.push({ label: '最新', date: '9999', r: now });
+    if (now && (!pts.length || !same(pts[pts.length - 1].r, now))) pts.push({ label: LATEST, date: '9999', r: now });
     return pts;
   }
 
@@ -282,7 +313,7 @@
     labels.forEach((lb, i) => {
       if (i % step !== 0 && i !== labels.length - 1) return;
       const t = svgEl('text', { x: xAt(i), y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--sub)' });
-      t.textContent = lb === '最新' ? lb : lb.slice(5);
+      t.textContent = lb === LATEST ? lb : lb.slice(5);
       svg.appendChild(t);
     });
     // 縦の補助線（マウスを乗せた位置）
@@ -342,13 +373,13 @@
     const box = el('div', 'tr-box');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', `${r.name} の推移`);
+    box.setAttribute('aria-label', T('{0} の推移', r.name));
     ov.appendChild(box);
     const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
-    const x = el('button', 'tr-close', '閉じる');
+    const x = el('button', 'tr-close', T('閉じる'));
     x.type = 'button';
     x.onclick = close;
 
@@ -366,13 +397,13 @@
 
     const labels = pts.map((p) => p.label);
     if (pts.length < 2) {
-      box.appendChild(el('div', 'tr-note', 'この譜面の集計はまだ1回分しかないため、推移は表示できません。次回以降の集計から、変化をグラフで見られるようになります。'));
+      box.appendChild(el('div', 'tr-note', T('この譜面の集計はまだ1回分しかないため、推移は表示できません。次回以降の集計から、変化をグラフで見られるようになります。')));
     } else {
       // ① ☆7・☆6 の人数（同じ単位なので1つのグラフに2本）
       const c7 = 'var(--gold)', c6 = 'var(--accent)'; // 表示（ダーク／ライト）に合わせた色
       const cnt = el('div', 'tr-card');
       const legend = el('div', 'tr-legend');
-      [['☆7（理論値）', c7], ['☆6以上（理論値を含む）', c6]].forEach(([t, c]) => {
+      [[T('☆7（理論値）'), c7], [T('☆6以上（理論値を含む）'), c6]].forEach(([t, c]) => {
         const k = el('span');
         const key = el('span', 'tr-key');
         key.style.background = c;
@@ -385,12 +416,12 @@
       // 目盛りがきりのいい数になるように（4等分して 1・2・5・10・25 刻みのどれか）
       const stepY = [1, 2, 5, 10, 25].find((st) => st * 4 >= top) ?? 25;
       const yMax = stepY * 4;
-      cnt.append(el('div', 'tr-ctitle', '人数（上位100人のうち）'), legend, lineChart({
+      cnt.append(el('div', 'tr-ctitle', T('人数（上位100人のうち）')), legend, lineChart({
         labels,
-        series: [{ name: '☆7', color: c7, values: v7 }, { name: '☆6以上', color: c6, values: v6 }],
+        series: [{ id: 7, name: '☆7', color: c7, values: v7 }, { id: 6, name: T('☆6以上'), color: c6, values: v6 }],
         yMin: 0, yMax,
         fmt: (v) => String(Math.round(v)),
-        tipFmt: (sr, i) => `${sr.name === '☆7' ? countCell(pts[i].r, 'maxCount').text : star6PlusText(pts[i].r)}人`,
+        tipFmt: (sr, i) => T('{0}人', sr.id === 7 ? countCell(pts[i].r, 'maxCount').text : star6PlusText(pts[i].r)),
       }));
       // ② 平均取得率（単位が違うので別のグラフ）
       const va = pts.map((p) => (p.r.avgPct === null || p.r.avgPct === undefined ? null : Number(p.r.avgPct)));
@@ -398,9 +429,9 @@
       const lo = Math.max(0, Math.floor(Math.min(...nums) - 0.5));
       const hi = Math.min(100, Math.ceil(Math.max(...nums) + 0.5));
       const avg = el('div', 'tr-card');
-      avg.append(el('div', 'tr-ctitle', '平均取得率（上位100人）'), lineChart({
+      avg.append(el('div', 'tr-ctitle', T('平均取得率（上位100人）')), lineChart({
         labels,
-        series: [{ name: '平均', color: 'var(--ink)', values: va }],
+        series: [{ name: T('平均'), color: 'var(--ink)', values: va }],
         yMin: lo, yMax: hi === lo ? lo + 1 : hi,
         fmt: (v) => `${v.toFixed(hi - lo <= 2 ? 1 : 0)}%`,
         tipFmt: (sr, i) => `${va[i] === null ? '-' : va[i].toFixed(2)}%`,
@@ -411,7 +442,7 @@
     // 表（グラフと同じ値。100人目まで埋まっている回は「100+」）
     const tbl = el('table', 'tr-table');
     const thead = tbl.createTHead().insertRow();
-    ['集計日', '☆7', '☆6以上', '平均', '1位', '50位', '100位'].forEach((t) => thead.appendChild(el('th', '', t)));
+    [T('集計日'), '☆7', T('☆6以上'), T('平均'), T('1位'), T('50位'), T('100位')].forEach((t) => thead.appendChild(el('th', '', t)));
     const tb = tbl.createTBody();
     [...pts].reverse().forEach((p) => {
       const tr = tb.insertRow();
@@ -422,9 +453,9 @@
     const tw = el('div', 'tr-card');
     const wrapT = el('div', 'tr-tablewrap');
     wrapT.appendChild(tbl);
-    tw.append(el('div', 'tr-ctitle', '集計ごとの値'), wrapT);
+    tw.append(el('div', 'tr-ctitle', T('集計ごとの値')), wrapT);
     box.appendChild(tw);
-    box.appendChild(el('div', 'tr-note', '「☆6以上」は取得率99%以上の人数で、理論値（☆7）の人も含みます。100人目まで☆6以上で埋まっている回は、表では「100+」、グラフでは100人で表示しています。'));
+    box.appendChild(el('div', 'tr-note', T('「☆6以上」は取得率99%以上の人数で、理論値（☆7）の人も含みます。100人目まで☆6以上で埋まっている回は、表では「100+」、グラフでは100人で表示しています。')));
 
     document.body.appendChild(ov);
     x.focus();
@@ -451,18 +482,18 @@
       sel.onchange = () => { onChange(Number(sel.value)); page = 1; renderTabs(); renderList(); };
       return sel;
     };
-    const minSel = mkSel(cMin ?? lo, '譜面定数の下限', (v) => { cMin = v; if (cMax !== null && cMax < v) cMax = v; });
-    const maxSel = mkSel(cMax ?? hi, '譜面定数の上限', (v) => { cMax = v; if (cMin !== null && cMin > v) cMin = v; });
-    const allBtn = el('button', '', 'すべて');
+    const minSel = mkSel(cMin ?? lo, T('譜面定数の下限'), (v) => { cMin = v; if (cMax !== null && cMax < v) cMax = v; });
+    const maxSel = mkSel(cMax ?? hi, T('譜面定数の上限'), (v) => { cMax = v; if (cMin !== null && cMin > v) cMin = v; });
+    const allBtn = el('button', '', T('すべて'));
     allBtn.type = 'button';
     allBtn.setAttribute('aria-pressed', String((cMin === null || cMin <= lo) && (cMax === null || cMax >= hi)));
     allBtn.onclick = () => { cMin = null; cMax = null; page = 1; renderTabs(); renderList(); };
-    lt.append(el('span', 'crange-label', '譜面定数'), minSel, el('span', 'crange-sep', '〜'), maxSel, allBtn);
+    lt.append(el('span', 'crange-label', T('譜面定数')), minSel, el('span', 'crange-sep', '〜'), maxSel, allBtn);
 
     const dt = $('diffTabs');
     dt.replaceChildren();
     const diffsHere = DIFF_NAMES.filter((d) => all.some((r) => r.diff === d));
-    [['*', 'すべての難易度'], ...diffsHere.map((d) => [d, d])].forEach(([d, label]) => {
+    [['*', T('すべての難易度')], ...diffsHere.map((d) => [d, d])].forEach(([d, label]) => {
       const b = el('button', d === '*' ? '' : `dbtn db-${d.replace(':', '').toUpperCase()}`, label);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(d === '*' ? currentDiffs === null : !!currentDiffs?.has(d)));
@@ -479,8 +510,10 @@
     });
     // 希少ボーナスの対象譜面を、☆6以上の人数（ボーナスの区切れ目）で絞り込む
     const rt = $('rareTabs');
-    rt.replaceChildren(el('span', 'crange-label', '希少ボーナス'));
-    [[null, 'すべて'], ...RARE_BONUS.slice().reverse().map((b) => [b.maxPeople, `${b.maxPeople}人以下（+${b.add.toFixed(2)}${b.maxPeople === 3 ? '' : '〜'}）`])]
+    rt.replaceChildren(el('span', 'crange-label', T('希少ボーナス')));
+    [[null, T('すべて')], ...RARE_BONUS.slice().reverse().map((b) => [b.maxPeople, b.maxPeople === 3
+      ? T('{0}人以下（+{1}）', b.maxPeople, b.add.toFixed(2))
+      : T('{0}人以下（+{1}〜）', b.maxPeople, b.add.toFixed(2))])]
       .forEach(([v, label]) => {
         const b = el('button', v === null ? '' : 'rare-btn', label);
         b.type = 'button';
@@ -509,7 +542,7 @@
   // ページ切り替え：« 前へ  1 … 4 5 [6] 7 8 … 20  次へ »
   function pager(totalPages, where) {
     const box = el('nav', 'pager');
-    box.setAttribute('aria-label', `ページ切り替え（${where}）`);
+    box.setAttribute('aria-label', T('ページ切り替え（{0}）', where));
     if (totalPages <= 1) return box;
     const go = (n) => {
       page = n;
@@ -524,7 +557,7 @@
       else if (!opts.current) b.onclick = () => go(n);
       return b;
     };
-    box.appendChild(btn('« 前へ', page - 1, { disabled: page === 1 }));
+    box.appendChild(btn(T('« 前へ'), page - 1, { disabled: page === 1 }));
     const nums = new Set([1, totalPages]);
     for (let n = page - 2; n <= page + 2; n++) if (n >= 1 && n <= totalPages) nums.add(n);
     let prev = 0;
@@ -533,7 +566,7 @@
       box.appendChild(btn(String(n), n, { current: n === page }));
       prev = n;
     });
-    box.appendChild(btn('次へ »', page + 1, { disabled: page === totalPages }));
+    box.appendChild(btn(T('次へ »'), page + 1, { disabled: page === totalPages }));
     return box;
   }
 
@@ -561,10 +594,10 @@
 
     const dates = items.map((r) => dateOf(r.date)).filter(Boolean).sort();
     const rangeText = items.length > PAGE_SIZE
-      ? `${items.length} 譜面中 ${start + 1}〜${start + shown.length} 件目`
-      : `${items.length} 譜面`;
+      ? T('{0} 譜面中 {1}〜{2} 件目', items.length, start + 1, start + shown.length)
+      : T('{0} 譜面', items.length);
     $('daterange').textContent = dates.length
-      ? `${dates[0] === dates[dates.length - 1] ? `取得日：${dates[0]}` : `取得日：${dates[0]} 〜 ${dates[dates.length - 1]}`}（${rangeText}）`
+      ? T('{0}（{1}）', dates[0] === dates[dates.length - 1] ? T('取得日：{0}', dates[0]) : T('取得日：{0} 〜 {1}', dates[0], dates[dates.length - 1]), rangeText)
       : '';
 
     const list = el('div', 'list');
@@ -573,7 +606,7 @@
       const b = el('button', 'c-num sort' + (sortKey === k ? ' on' : ''),
         SORTS[k] + (sortKey === k ? (sortDir < 0 ? '▼' : '▲') : ''));
       b.type = 'button';
-      b.title = '押すと並び替え';
+      b.title = T('押すと並び替え');
       b.onclick = () => {
         if (sortKey === k) sortDir = -sortDir;
         else { sortKey = k; sortDir = -1; }
@@ -582,11 +615,11 @@
       };
       return b;
     };
-    head.append(el('div', 'c-rank', '#'), el('div'), el('div', '', '曲名'),
+    head.append(el('div', 'c-rank', '#'), el('div'), el('div', '', T('曲名')),
       sortHead('avgPct'), sortHead('maxCount'), sortHead('star6Count'));
     list.appendChild(head);
 
-    if (!items.length) list.appendChild(el('div', 'empty', 'この条件の譜面はありません。'));
+    if (!items.length) list.appendChild(el('div', 'empty', T('この条件の譜面はありません。')));
 
     shown.forEach((r, j) => {
       const i = start + j; // 通し番号（2ページ目なら101から）
@@ -605,7 +638,7 @@
       if (r.const !== null && r.const !== undefined) chips.appendChild(el('span', 'chip const', Number(r.const).toFixed(1)));
       chips.appendChild(el('span', 'chip lv', `Lv${r.level}`));
       const rare = rareOf(r);
-      if (rare) chips.appendChild(el('span', 'chip rare', `希少 +${rare.add.toFixed(2)}（☆6以上 ${rare.people}人）`));
+      if (rare) chips.appendChild(el('span', 'chip rare', T('希少 +{0}（☆6以上 {1}人）', rare.add.toFixed(2), rare.people)));
       main.appendChild(chips);
 
       const withStar = (v) => {
@@ -614,16 +647,16 @@
         return st === null ? String(v) : `${v}(☆${st})`;
       };
       const meta = el('div', 'meta');
-      [`1位 ${withStar(r.top1)}`, `50位 ${withStar(r.row50)}`, `100位 ${withStar(r.row100)}`, `MAX ${r.max ?? '-'}`]
+      [T('1位 {0}', withStar(r.top1)), T('50位 {0}', withStar(r.row50)), T('100位 {0}', withStar(r.row100)), `MAX ${r.max ?? '-'}`]
         .forEach((t, k) => {
           if (k) meta.appendChild(document.createTextNode(k === 3 ? '　' : ' / '));
           meta.appendChild(el('span', 'nw', t));
         });
       main.appendChild(meta);
       const got = dateOf(r.date);
-      if (got) main.appendChild(el('div', 'date', `取得日 ${got}`));
+      if (got) main.appendChild(el('div', 'date', T('取得日 {0}', got)));
       if (histories.length) {
-        const tb = el('button', 'trend-btn', '推移を見る');
+        const tb = el('button', 'trend-btn', T('推移を見る'));
         tb.type = 'button';
         tb.onclick = () => openTrend(r, song);
         main.appendChild(tb);
@@ -646,7 +679,7 @@
       list.appendChild(row);
     });
 
-    $('listBox').replaceChildren(pager(totalPages, '上'), list, pager(totalPages, '下'));
+    $('listBox').replaceChildren(pager(totalPages, T('上')), list, pager(totalPages, T('下')));
   }
 
   // ===== 読み込み =====
@@ -670,14 +703,18 @@
     all = latest;
 
     if (!all.length) {
-      $('status').textContent = '表示できるデータがまだありません。';
+      // 原因：最新の集計ファイルのうち、見つからない（404）以外の理由で読めなかったもの。なければ、最初に読めなかったもの
+      const failed = labels.map((lb) => RESULTS_DIR + fileOfLevel(lb)).filter((u) => loadErrors[u]);
+      const main = failed.find((u) => String(loadErrors[u].message) !== 'HTTP 404') || failed[0];
+      $('status').textContent = T('表示できるデータがまだありません。')
+        + (main ? (window.I18N && I18N.lang !== 'ja' ? ' ' : '') + T('（原因：{0}／{1}）', reasonOf(loadErrors[main]), absUrl(main)) : '');
       $('status').classList.add('error');
       return;
     }
     // 最初は、いちばん上のレベル（Lv15 など）の定数の範囲を表示する
     const levels = [...new Set(all.map((r) => r.level))].sort((a, b) => levelOrder(b) - levelOrder(a));
     if (levels.length) cMin = levelMinOf(levels[0]);
-    $('status').textContent = `${all.length} 譜面のデータを読み込みました。`;
+    $('status').textContent = T('{0} 譜面のデータを読み込みました。', all.length);
     $('app').hidden = false;
     // 入力のたびに描き直すと重いので、入力が止まってから絞り込む
     let timer = null;
