@@ -138,6 +138,17 @@
   .tag.dup { background: var(--err); }
   .ops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
   .ops button { font-size: 11px; padding: 2px 10px; }
+  /* 連携アプリ */
+  .partners { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .partners h2 { font-size: 16px; margin: 0 0 6px; }
+  .partners .p-row { border: 1px solid var(--line); padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+  .partners .p-row.off { opacity: .6; }
+  .partners .p-row .foot { margin-top: 2px; }
+  .partners .p-ops { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .partners .p-ops button, .partners .p-new button { font-size: 12px; padding: 3px 10px; }
+  .partners .p-new { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .partners input { font: inherit; padding: 4px 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .partners .p-key { margin-top: 8px; padding: 8px; border: 1px solid var(--accent); word-break: break-all; font-family: monospace; font-size: 12px; }
   .ops .danger { border-color: var(--err); color: var(--err); }
   .pin-box { margin-top: 6px; font-size: 12px; font-weight: 800; background: var(--panel); border: 1px solid var(--gold); color: var(--gold);
     padding: 6px 10px; }
@@ -191,6 +202,17 @@
     <input class="search" id="search" type="search" placeholder="名前・ユーザー名で絞り込み" aria-label="名前・ユーザー名で絞り込み">
     <div class="info" id="info"></div>
     <div id="listBox"></div>
+    <section class="partners" id="partnerBox">
+      <h2>連携アプリ</h2>
+      <p class="foot" style="margin-top:0">連携アプリ（中国版の Stellar など）からの登録を受け付けるためのキーを管理します。キーは発行・再発行したときに1度だけ表示されます。相手に安全な方法で渡し、このページやチャットなどには残さないでください。</p>
+      <div id="partnerList"></div>
+      <div class="p-new">
+        <input id="pId" placeholder="アプリID（例：stellar）" aria-label="アプリID">
+        <input id="pName" placeholder="表示用の名前" aria-label="表示用の名前">
+        <button type="button" id="pCreate">追加してキーを発行</button>
+      </div>
+      <div id="partnerKey"></div>
+    </section>
     <p class="foot">
       管理者用のページです。鍵はこのページには保存されず、閉じると入力し直しになります。<br>
       「仮PINを発行」は仮の6桁のPINを作って表示します（表示は1度だけ）。本人確認をしたうえで本人にだけ伝え、2fRATE のマイページの「PINの変更」で、本人が決めたPINに変えてもらってください。「削除」は元に戻せません。
@@ -841,7 +863,72 @@
     $('app').hidden = false;
     renderTabs();
     renderList();
+    loadPartners();
   }
+
+  // ---- 連携アプリ ----
+  function showKey(id, key) {
+    const box = el('div', 'p-key');
+    box.append(el('div', '', `「${id}」の連携キー（この表示は1度だけです。閉じる前に控えてください）：`), el('div', '', key));
+    const close = el('button', '', '閉じる');
+    close.type = 'button';
+    close.onclick = () => $('partnerKey').replaceChildren();
+    box.appendChild(close);
+    $('partnerKey').replaceChildren(box);
+  }
+  async function loadPartners() {
+    try {
+      const d = await adminCall({ action: 'adminPartners' });
+      const box = $('partnerList');
+      box.replaceChildren();
+      if (!d.list.length) box.appendChild(el('div', 'foot', 'まだ連携アプリはありません。'));
+      d.list.forEach((p) => {
+        const row = el('div', 'p-row' + (p.enabled ? '' : ' off'));
+        row.append(
+          el('div', '', `${p.name}（${p.id}）　地域：${p.region}　${p.enabled ? '受け付け中' : '停止中'}　${p.in_world === 0 ? '全世界：表示しない' : '全世界：表示する'}`),
+          el('div', 'foot', `プレイヤー ${p.players}人　今日の送信 ${p.today}回・新規 ${p.newToday}人　上限：1分 ${p.per_min}回・1日 ${p.per_day}回・新規 ${p.new_per_day}人/日`),
+        );
+        const ops = el('div', 'p-ops');
+        const btn = (label, fn) => { const b = el('button', '', label); b.type = 'button'; b.onclick = async () => { try { await fn(); } catch (e) { alert(e.message); } loadPartners(); }; ops.appendChild(b); };
+        btn(p.enabled ? '停止する' : '再開する', () => adminCall({ action: 'adminPartnerSet', id: p.id, enabled: !p.enabled }));
+        // 全世界のランキングに表示するか（外しても、地域のタブ〈中国版など〉には残る。反映は1分以内）
+        btn(p.in_world === 0 ? '全世界に表示する' : '全世界から外す', () => adminCall({ action: 'adminPartnerSet', id: p.id, inWorld: p.in_world === 0 }));
+        btn('上限を変更', async () => {
+          const v = prompt('上限を「1分あたりの送信回数,1日あたりの送信回数,1日あたりの新規プレイヤー数」で入力してください', `${p.per_min},${p.per_day},${p.new_per_day}`);
+          if (!v) return;
+          const [perMin, perDay, newPerDay] = v.split(',').map((x) => Number(x.trim()));
+          await adminCall({ action: 'adminPartnerSet', id: p.id, perMin, perDay, newPerDay });
+        });
+        btn('キーを再発行', async () => {
+          if (!confirm(`「${p.id}」のキーを再発行します。今のキーはすぐに使えなくなります。よろしいですか？`)) return;
+          const d2 = await adminCall({ action: 'adminPartnerRotate', id: p.id });
+          showKey(p.id, d2.key);
+        });
+        btn('記録をすべて削除', async () => {
+          const c = prompt(`「${p.id}」から登録された記録（${p.players}人）をすべて削除します。元に戻せません。確認のためアプリIDを入力してください。`);
+          if (c === null) return;
+          const d2 = await adminCall({ action: 'adminPartnerPurge', id: p.id, confirm: c.trim() });
+          alert(`${d2.deleted}人分の記録を削除しました。`);
+        });
+        row.appendChild(ops);
+        box.appendChild(row);
+      });
+    } catch (e) {
+      $('partnerList').replaceChildren(el('div', 'foot', '連携アプリの一覧を読み込めませんでした（' + e.message + '）。D1 に partners の表を作ってあるか確認してください。'));
+    }
+  }
+  $('pCreate').onclick = async () => {
+    const id = $('pId').value.trim();
+    try {
+      const d = await adminCall({ action: 'adminPartnerCreate', id, name: $('pName').value.trim() });
+      $('pId').value = '';
+      $('pName').value = '';
+      showKey(d.id, d.key);
+    } catch (e) {
+      alert(e.message);
+    }
+    loadPartners();
+  };
 
   let timer = null;
   $('search').addEventListener('input', (e) => {

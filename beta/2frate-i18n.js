@@ -505,7 +505,15 @@ window.I18N.add({
   "表示しない": "Don't show",
   "公開": "Public",
   "非公開": "Private",
-  "{0}：{1}": "{0}: {1}"
+  "{0}：{1}": "{0}: {1}",
+  // ---- 中国版（連携アプリ） ----
+  "中国版": "China",
+  "中国版の記録は、連携アプリ（{0}）から受け取ったものです。2fRATE は記録の取得方法に関与していません。": "Records for the Chinese version are received from the partner app ({0}). 2fRATE is not involved in how these records are obtained.",
+  "、": ", ",
+  "{0} から受け取った記録": "Record received from {0}",
+  "ランキングの地域": "Ranking regions",
+  "ランキングは、記録を登録したサイトごとに「日本版」「International版」「中国版」に分かれ、「全世界」ではまとめて表示します。": "The ranking is split into \"Japan\", \"International\" and \"China\" by the site where the record was registered, and \"Worldwide\" shows them all together.",
+  "中国版（舞萌DX）の記録は、連携アプリ（Stellar）から受け取ったものです。2fRATE は中国版の記録の取得方法に関与していません。中国版の記録は、受け取ったスコアをもとに 2fRATE が計算し直しています（譜面定数は日本版のものを使います）。": "Records for the Chinese version (舞萌DX) are received from the partner app (Stellar). 2fRATE is not involved in how Chinese-version records are obtained. 2fRATE recalculates them from the received scores (using the Japanese chart constants)."
  },
  "ko": {
   "2fRATE（α版）": "2fRATE (알파판)",
@@ -854,6 +862,14 @@ window.I18N.add({
   "表示しない": "표시하지 않음",
   "公開": "공개",
   "非公開": "비공개",
-  "{0}：{1}": "{0}: {1}"
+  "{0}：{1}": "{0}: {1}",
+  // ---- 中国版（連携アプリ） ----
+  "中国版": "중국판",
+  "中国版の記録は、連携アプリ（{0}）から受け取ったものです。2fRATE は記録の取得方法に関与していません。": "중국판 기록은 연동 앱({0})에서 받은 것입니다. 2fRATE는 기록을 얻는 방법에 관여하지 않습니다.",
+  "、": ", ",
+  "{0} から受け取った記録": "{0}에서 받은 기록",
+  "ランキングの地域": "랭킹 지역",
+  "ランキングは、記録を登録したサイトごとに「日本版」「International版」「中国版」に分かれ、「全世界」ではまとめて表示します。": "랭킹은 기록을 등록한 사이트에 따라 「일본판」「인터내셔널판」「중국판」으로 나뉘며, 「전 세계」에서는 모두 함께 표시합니다.",
+  "中国版（舞萌DX）の記録は、連携アプリ（Stellar）から受け取ったものです。2fRATE は中国版の記録の取得方法に関与していません。中国版の記録は、受け取ったスコアをもとに 2fRATE が計算し直しています（譜面定数は日本版のものを使います）。": "중국판(舞萌DX) 기록은 연동 앱(Stellar)에서 받은 것입니다. 2fRATE는 중국판 기록을 얻는 방법에 관여하지 않습니다. 중국판 기록은 받은 스코어를 바탕으로 2fRATE가 다시 계산합니다(보면 상수는 일본판 것을 사용합니다)."
  }
 });

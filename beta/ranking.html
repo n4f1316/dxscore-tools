@@ -8,8 +8,8 @@
 <link rel="icon" href="logo/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="logo/apple-touch-icon.png">
-<link rel="stylesheet" href="2frate.css?v=20261130d">
-<script src="2frate-i18n.js?v=20261130d"></script>
+<link rel="stylesheet" href="2frate.css?v=20261130e">
+<script src="2frate-i18n.js?v=20261130e"></script>
 <script src="2frate-theme.js?v=20261130b"></script>
 </head>
 <body class="pg-ranking">
@@ -28,6 +28,7 @@
     <div class="tabs" id="verTabs" role="group" aria-label="定数表のバージョン"></div>
     <input class="search" id="search" type="search" placeholder="名前で絞り込み" aria-label="名前で絞り込み">
     <div class="info" id="info"></div>
+    <p class="src-note" id="srcNote" hidden></p>
     <div id="listBox"></div>
     <p class="foot">
       記録は各プレイヤーが自分で登録したもので、数値は自己申告です。匿名の記録は「匿名#記号」で表示しています。<br>
@@ -628,6 +629,7 @@
   const REGIONS = [
     { id: 'jp', label: T('日本版') },
     { id: 'intl', label: T('International版') },
+    { id: 'cn', label: T('中国版') },
     { id: 'all', label: T('全世界') },
   ];
   const regionOfRow = (r) => (r.region === 'intl' || r.region === 'cn' ? r.region : 'jp');
@@ -756,6 +758,13 @@
     $('info').textContent = T('{0} 人が登録', sorted.length) + (ver ? T('（定数表：{0}）', ver) : '') +
       (items.length > PAGE_SIZE ? T('　{0} 人中 {1}〜{2} 人目', items.length, start + 1, start + shown.length) : '');
 
+    // 中国版：記録の出どころ（連携アプリ）を明記する
+    const vias = [...new Set(all.filter((r) => regionOfRow(r) === 'cn' && r.via).map((r) => r.via))];
+    $('srcNote').hidden = region !== 'cn';
+    $('srcNote').textContent = region === 'cn'
+      ? T('中国版の記録は、連携アプリ（{0}）から受け取ったものです。2fRATE は記録の取得方法に関与していません。', vias.join(T('、')) || 'Stellar')
+      : '';
+
     const list = el('div', 'list');
     if (!items.length) list.appendChild(el('div', 'empty', T('該当する記録はありません。')));
     shown.forEach((r) => {
@@ -768,7 +777,12 @@
       const main = el('div');
       const nm = el('div', 'name' + (r.anonymous ? ' anon' : ''), r.name);
       // 全世界の表示では、名前の前に地域の印（JP / INTL）を付ける
-      if (region === 'all') nm.prepend(el('span', 'region-tag region-' + regionOfRow(r), REGION_TAG[regionOfRow(r)]));
+      if (region === 'all') {
+        const tag = el('span', 'region-tag region-' + regionOfRow(r), REGION_TAG[regionOfRow(r)]);
+        // 連携アプリから受け取った記録は、印を押さえると出どころが出る
+        if (r.via) { tag.title = T('{0} から受け取った記録', r.via); tag.setAttribute('aria-label', tag.title); }
+        nm.prepend(tag);
+      }
       // 本人が選んだ国・地域（KR など）を名前の後ろに付ける。押さえると国・地域の名前が出る
       if (r.country && /^[A-Z]{2}$/.test(r.country)) {
         const ct = el('span', 'country-tag', r.country);
