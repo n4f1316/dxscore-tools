@@ -7,9 +7,9 @@
 <link rel="icon" href="logo/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="logo/apple-touch-icon.png">
-<link rel="stylesheet" href="2frate.css?v=20261130r">
-<script src="2frate-i18n.js?v=20261130r"></script>
-<script src="2frate-theme.js?v=20261130r"></script>
+<link rel="stylesheet" href="2frate.css?v=20261130s">
+<script src="2frate-i18n.js?v=20261130s"></script>
+<script src="2frate-theme.js?v=20261130s"></script>
 </head>
 <body class="pg-ranking">
 <div class="wrap">
@@ -631,6 +631,11 @@
   ];
   const regionOfRow = (r) => (r.region === 'intl' || r.region === 'cn' ? r.region : 'jp');
   const REGION_TAG = { jp: 'JP', intl: 'INTL', cn: 'CN' };
+  const countryName = (c) => ({
+    JP: T('日本'), KR: T('韓国'), TW: T('台湾'), HK: T('香港'), MO: T('マカオ'), SG: T('シンガポール'), MY: T('マレーシア'),
+    TH: T('タイ'), VN: T('ベトナム'), KH: T('カンボジア'), PH: T('フィリピン'), ID: T('インドネシア'), AU: T('オーストラリア'),
+    NZ: T('ニュージーランド'), US: T('アメリカ'), CN: T('中国'),
+  })[c] || c;
   // 最初に表示する地域：URL の ?region=（2fRATE の「ランキングを見る」から開いたとき）→ なければ、日本語なら日本版、それ以外は International版
   const regionParam = (() => { try { return new URLSearchParams(location.search).get('region'); } catch { return null; } })();
   let region = REGIONS.some((x) => x.id === regionParam) ? regionParam : (window.I18N?.lang || 'ja') === 'ja' ? 'jp' : 'intl';
@@ -763,6 +768,13 @@
       const nm = el('div', 'name' + (r.anonymous ? ' anon' : ''), r.name);
       // 全世界の表示では、名前の前に地域の印（JP / INTL）を付ける
       if (region === 'all') nm.prepend(el('span', 'region-tag region-' + regionOfRow(r), REGION_TAG[regionOfRow(r)]));
+      // 本人が選んだ国・地域（KR など）を名前の後ろに付ける。押さえると国・地域の名前が出る
+      if (r.country && /^[A-Z]{2}$/.test(r.country)) {
+        const ct = el('span', 'country-tag', r.country);
+        ct.title = countryName(r.country);
+        ct.setAttribute('aria-label', countryName(r.country));
+        nm.appendChild(ct);
+      }
       main.append(nm, el('div', 'meta', T('更新 {0}', dateOf(r.updatedAt))));
       if (r.hasTop50 && r.id) {
         const bf = el('button', 'bf-open', T('ベスト枠を見る'));
