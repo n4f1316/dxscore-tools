@@ -125,7 +125,9 @@
       const m = block.className.match(/music_(\w+?)_score_back/);
       const d = DIFF_BY_CLASS[m?.[1]];
       if (d === undefined) return;
-      const name = block.querySelector('.music_name_block')?.textContent.trim();
+      const nameRaw = block.querySelector('.music_name_block')?.textContent ?? '';
+      // 曲名「　」（全角スペース1文字）は trim() で空になるので、そのときだけ半角の空白と改行だけ削る（ほかの曲はこれまでどおり）
+      const name = nameRaw.trim() || nameRaw.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, '');
       const idx = block.querySelector('input[name="idx"]')?.value;
       if (!name || !idx) return;
       const src = block.querySelector('img.music_kind_icon')?.getAttribute('src') ?? '';

@@ -405,7 +405,9 @@
       const diff = DIFF_BY_CLASS[m?.[1]];
       if (!diff) return; // 宴など対象外の譜面
 
-      const name = block.querySelector(SEL.name)?.textContent.trim();
+      const nameRaw = block.querySelector(SEL.name)?.textContent ?? '';
+      // 曲名「　」（全角スペース1文字）は trim() で空になるので、そのときだけ半角の空白と改行だけ削る（ほかの曲はこれまでどおり）
+      const name = nameRaw.trim() || nameRaw.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, '');
       if (!name) return;
 
       // 「1,234 / 1,500」の形のテキストをでらっくスコアとみなす
