@@ -70,8 +70,8 @@
 <body>
 <div class="wrap">
   <h1>定数表・BPM の作業ページ（管理者用）</h1>
-  <p class="lead">OTOGE DB のデータと 2fRATE の定数表を読み込んで突き合わせ、足りない定数や BPM を打ち込んで直すページです。直した結果は下の「書き出す」でコピーして、GitHub のファイルに貼り付けます。</p>
-  <p class="note">打ち込んだ値は、このブラウザに自動で保存されます（GitHub に貼り付けるまでは、ほかの人やほかの端末には反映されません）。</p>
+  <p class="lead">OTOGE DB のデータと 2fRATE の定数表を読み込んで突き合わせ、足りない定数や BPM を打ち込んで直すページです。直した値は定数表と BPM の表にそのまま入るので、「書き出す」でダウンロードして GitHub にアップロードします。</p>
+  <p class="note">打ち込んだ値は、ダウンロードしたファイルを GitHub にアップロードするまでの間、このブラウザに自動で保存されます。</p>
 
   <details class="src">
     <summary>読み込むデータの場所（ふだんは変えなくて大丈夫です）</summary>
@@ -79,8 +79,8 @@
     <input type="text" id="srcOtoge" value="https://raw.githubusercontent.com/zvuc/otoge-db/master/maimai/data/music-ex.json">
     <label for="srcBase">2fRATE の定数表（今使っているもの）</label>
     <input type="text" id="srcBase" value="consts/maimai_consts_magical.json">
-    <label for="srcManual">手動修正ファイル（なければ空から始めます）</label>
-    <input type="text" id="srcManual" value="consts/manual_overrides.json">
+    <label for="srcInfo">2fRATE の BPM の表（なければ OTOGE DB の値から作ります）</label>
+    <input type="text" id="srcInfo" value="consts/maimai_song_info.json">
   </details>
   <div class="row-btns">
     <button class="primary" id="loadBtn">読み込む</button>
@@ -94,15 +94,18 @@
     <div class="tabs" role="group" aria-label="表示する内容">
       <button data-tab="check" aria-pressed="true">要確認</button>
       <button data-tab="search" aria-pressed="false">曲を探して直す</button>
-      <button data-tab="list" aria-pressed="false">手動修正の一覧</button>
+      <button data-tab="list" aria-pressed="false">変更の一覧</button>
       <button data-tab="export" aria-pressed="false">書き出す</button>
     </div>
 
     <!-- 要確認 -->
     <section id="tab-check">
-      <p class="note">入力欄に打ち込んで Enter（または欄の外を押す）で反映します。定数は 0〜15.9 の数字、BPM は <code>180</code> や <code>120-240(180)</code> のように書きます。空にすると手動修正を取り消し、定数の欄に <code>x</code> と書くとその譜面を表から消します。</p>
+      <p class="note">入力欄に打ち込んで Enter（または欄の外を押す）で反映します。定数は 0〜15.9 の数字、BPM は <code>180</code> や <code>120-240(180)</code> のように書きます。空にすると変更を取り消し、定数の欄に <code>x</code> と書くとその譜面を表から消します。</p>
       <h2>値が違う譜面（2fRATE の表と OTOGE DB）</h2>
       <div id="chkDiffer"></div>
+      <h2>BPM が違う曲（2fRATE の BPM の表と OTOGE DB）</h2>
+      <p class="note">2fRATE の表の値を使っています。OTOGE DB の値が正しいときは「OTOGE DB の値にする」を押してください。</p>
+      <div id="chkBpmDiffer"></div>
       <h2>BPM がない曲（OTOGE DB に BPM がない曲。入れた値は青い枠になります）</h2>
       <div id="chkBpm"></div>
       <h2>OTOGE DB から足した Lv7 以上の譜面（新曲など）</h2>
@@ -118,41 +121,28 @@
       <div id="searchOut"></div>
     </section>
 
-    <!-- 手動修正の一覧 -->
+    <!-- 変更の一覧 -->
     <section id="tab-list" hidden>
-      <h2>手動で直した定数</h2>
+      <p class="note">このブラウザで打ち込んで、まだ GitHub のファイルに入っていない変更です。ダウンロードしたファイルをアップロードしてからこのページを開き直すと、ファイルに入った変更はこの一覧から自動で消えます。</p>
+      <h2>定数の変更</h2>
       <div id="listConsts"></div>
-      <h2>手動で直した BPM</h2>
+      <h2>BPM の変更</h2>
       <div id="listBpm"></div>
-      <h2>手動修正をまとめて読み込む</h2>
-      <p class="note">ほかの端末で作った手動修正（manual_overrides.json の中身）を貼り付けて読み込めます。今の手動修正は置き換わります。</p>
-      <textarea id="importText" style="width:100%;height:100px"></textarea>
-      <div class="row-btns">
-        <button id="importBtn">貼り付けた内容で置き換える</button>
-        <button id="resetBtn">GitHub の手動修正ファイルの内容に戻す</button>
-      </div>
+      <div class="row-btns"><button id="resetBtn">変更をすべて取り消す</button></div>
     </section>
 
     <!-- 書き出す -->
     <section id="tab-export" hidden>
-      <p class="note">それぞれ「コピー」を押し、GitHub でファイルを開いて「Edit」（鉛筆）→ 中身をすべて消して貼り付け → 「Commit changes」で保存します。ファイルがまだないときは「Add file」→「Create new file」で作ります。</p>
+      <p class="note">2つのファイルをダウンロードし、GitHub のリポジトリの <code>consts</code> フォルダーを開いて「Add file」→「Upload files」で2つともアップロード（同じ名前のファイルは上書き）→「Commit changes」で保存します。反映まで1〜2分かかります。</p>
       <div class="out">
-        <b>1. 手動修正ファイル</b>　<code>consts/manual_overrides.json</code>
-        <p class="note">打ち込んだ値の控えです。次にこのページを開いたときに読み込まれます。先にこれを保存してください。</p>
-        <div class="row-btns"><button data-copy="outManual">コピー</button><span class="status" id="outManualInfo"></span></div>
-        <textarea id="outManual" readonly></textarea>
+        <b>定数表</b>　<code>consts/maimai_consts_magical.json</code>
+        <p class="note">今の表に、足りない譜面（Lv6 以下など）を OTOGE DB から足し、打ち込んだ値を入れたものです。ブックマークレットと連携の計算の両方に使われます。</p>
+        <div class="row-btns"><button class="primary" data-dl="consts">ダウンロード</button><span class="status" id="dlConstsInfo"></span></div>
       </div>
       <div class="out">
-        <b>2. 定数表</b>　<code>consts/maimai_consts_magical.json</code>（今の表を置き換える）
-        <p class="note">今の表に、足りない譜面（Lv6 以下など）を OTOGE DB から足し、手動修正を反映したものです。置き換えると、ブックマークレットと連携の計算の両方に使われます。</p>
-        <div class="row-btns"><button data-copy="outConsts">コピー</button><span class="status" id="outConstsInfo"></span></div>
-        <textarea id="outConsts" readonly></textarea>
-      </div>
-      <div class="out">
-        <b>3. BPM の表</b>　<code>consts/maimai_song_info.json</code>
-        <p class="note">曲ごとの BPM です（今はまだどのページでも使っていません）。</p>
-        <div class="row-btns"><button data-copy="outInfo">コピー</button><span class="status" id="outInfoInfo"></span></div>
-        <textarea id="outInfo" readonly></textarea>
+        <b>BPM の表</b>　<code>consts/maimai_song_info.json</code>
+        <p class="note">曲ごとの BPM です。今の表の値に、OTOGE DB にしかない曲と打ち込んだ値を入れたものです（今はまだどのページでも使っていません）。</p>
+        <div class="row-btns"><button class="primary" data-dl="info">ダウンロード</button><span class="status" id="dlInfoInfo"></span></div>
       </div>
     </section>
 
@@ -173,16 +163,32 @@
   const showTitle = (t) => (t.trim() === '' ? '「　」（全角スペースの曲名）' : t);
   const lvOrder = (l) => (l ? parseFloat(l) + (String(l).endsWith('+') ? 0.5 : 0) : 0);
 
-  let songs = null, base = null, repoManual = { consts: {}, bpm: {} };
-  let manual = { consts: {}, bpm: {} };
+  let songs = null, base = null, baseBpm = {}; // baseBpm：今の BPM の表を「曲名」か「曲名|種別|MASTER の最大値」→ 表記 にしたもの
+  // このブラウザで打ち込んで、まだファイルに入っていない変更（定数は null＝その譜面を消す）
+  let edits = { consts: {}, bpm: {} };
   let R = null; // 計算結果
 
   // ---- 保存（このブラウザ） ----
-  function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(manual)); } catch {} }
+  function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(edits)); } catch {} }
   function loadDraft() { try { const t = localStorage.getItem(DRAFT_KEY); return t ? JSON.parse(t) : null; } catch { return null; } }
   const pick = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => !k.startsWith('_')));
-  const sameJson = (a, b) => JSON.stringify(sortObj(a)) === JSON.stringify(sortObj(b));
-  function sortObj(o) { return { consts: Object.fromEntries(Object.entries(o.consts).sort()), bpm: Object.fromEntries(Object.entries(o.bpm).sort()) }; }
+  // BPM の表（同名の曲は配列）を平らにする
+  function flattenBpm(info) {
+    const out = {};
+    for (const [title, v] of Object.entries(info || {})) {
+      if (Array.isArray(v)) for (const x of v) { if (x && x.raw) out[`${title}|${x.kind}|${x.masterMax ?? ''}`] = String(x.raw); }
+      else if (v && v.raw) out[title] = String(v.raw);
+    }
+    return out;
+  }
+  // まだファイルに入っていない変更だけ残す（アップロード後に開き直すと、入った分は消える）
+  function pruneEdits() {
+    for (const [k, v] of Object.entries(edits.consts)) {
+      if (v === null ? !(k in base) : base[k] === v) delete edits.consts[k];
+    }
+    for (const [k, v] of Object.entries(edits.bpm)) if (baseBpm[k] === String(v)) delete edits.bpm[k];
+  }
+  const editCount = () => Object.keys(edits.consts).length + Object.keys(edits.bpm).length;
 
   // ---- BPM の書き方を読む ----
   function parseBpm(raw) {
@@ -244,45 +250,46 @@
       filled[x.key] = x.c;
       added.push({ key: x.key, c: x.c, level: x.level });
     }
-    // 手動修正（定数）
-    const badManual = [];
-    for (const [key, v] of Object.entries(manual.consts)) {
-      if (!keyOk(key)) { badManual.push(key); continue; }
+    // 打ち込んだ定数
+    const badEdits = [];
+    for (const [key, v] of Object.entries(edits.consts)) {
+      if (!keyOk(key)) { badEdits.push(key); continue; }
       if (v === null) delete filled[key];
       else if (constOk(v)) filled[key] = Math.round(v * 10) / 10;
-      else badManual.push(key);
+      else badEdits.push(key);
     }
-    // BPM
+    // BPM：OTOGE DB の値 → 今の表の値（これまでに直した値を含む）→ 打ち込んだ値 の順に上書き
     const titleCount = new Map();
     for (const s of songs) if (s.catcode !== '宴会場' && !s.deleted_date) titleCount.set(s.title, (titleCount.get(s.title) || 0) + 1);
-    const info = {}, bpmOtoge = {};
-    const bpmMissing = [], bpmNoOtoge = []; // bpmNoOtoge：OTOGE DB に BPM がない曲（手動で入れた曲も含む）
+    const bpmOtoge = {};
     for (const s of songs) {
       if (s.catcode === '宴会場' || s.deleted_date) continue;
-      const dup = titleCount.get(s.title) > 1;
       const pre = s.dx_lev_mas ? 'dx_lev_' : 'lev_';
       const n = Number(s[pre + 'mas_notes']);
-      const bkey = dup ? `${s.title}|${pre === 'dx_lev_' ? 'DX' : 'ST'}|${Number.isInteger(n) ? n * 3 : ''}` : s.title;
+      const bkey = titleCount.get(s.title) > 1 ? `${s.title}|${pre === 'dx_lev_' ? 'DX' : 'ST'}|${Number.isInteger(n) ? n * 3 : ''}` : s.title;
       const bpm = parseBpm(s.bpm);
       bpmOtoge[bkey] = bpm ? bpm.raw : '';
-      if (!bpm) { bpmNoOtoge.push(bkey); if (!(bkey in manual.bpm)) bpmMissing.push(bkey); continue; }
-      if (dup) (info[s.title] ||= []).push({ ...bpm, kind: pre === 'dx_lev_' ? 'DX' : 'ST', masterMax: Number.isInteger(n) ? n * 3 : null });
-      else info[s.title] = bpm;
     }
-    for (const [key, v] of Object.entries(manual.bpm)) {
-      const bpm = parseBpm(v);
-      if (!bpm) { badManual.push(key); continue; }
-      const p = key.split('|');
-      if (p.length === 3) {
-        const list = Array.isArray(info[p[0]]) ? info[p[0]] : [];
-        const i = list.findIndex((x) => x.kind === p[1] && String(x.masterMax) === p[2]);
-        const entry = { ...bpm, kind: p[1], masterMax: Number(p[2]) };
-        if (i >= 0) list[i] = entry; else list.push(entry);
-        info[p[0]] = list;
-      } else if (p.length === 1) info[key] = bpm;
-      else badManual.push(key);
+    const bpmFinal = {};
+    for (const [k, v] of Object.entries(bpmOtoge)) if (v) bpmFinal[k] = v;
+    for (const [k, v] of Object.entries(baseBpm)) bpmFinal[k] = v;
+    for (const [k, v] of Object.entries(edits.bpm)) { if (parseBpm(v)) bpmFinal[k] = String(v); else badEdits.push(k); }
+    const bpmNoOtoge = Object.keys(bpmOtoge).filter((k) => !bpmOtoge[k]);
+    const bpmMissing = bpmNoOtoge.filter((k) => !bpmFinal[k]);
+    // 今の表と OTOGE DB で違う BPM（OTOGE DB の値に直す変更を入れたものは除く）
+    const bpmDiffer = Object.keys(baseBpm).filter((k) => bpmOtoge[k] && baseBpm[k] !== bpmOtoge[k] && String(edits.bpm[k] ?? '') !== bpmOtoge[k]).map((k) => ({ key: k, base: baseBpm[k], otoge: bpmOtoge[k] }));
+    // 書き出す形（同名の曲は配列）
+    const info = {};
+    for (const [k, raw] of Object.entries(bpmFinal)) {
+      const bpm = parseBpm(raw);
+      if (!bpm) continue;
+      const p = k.split('|');
+      if (p.length === 3) (info[p[0]] ||= []).push({ ...bpm, kind: p[1], masterMax: p[2] ? Number(p[2]) : null });
+      else info[k] = bpm;
     }
-    R = { charts, otoge, same, differ, baseOnly, added, filled, info, bpmOtoge, bpmMissing, bpmNoOtoge, badManual };
+    // OTOGE DB の値に直す変更を入れた譜面は「値が違う」から除く
+    const differOpen = differ.filter((x) => edits.consts[x.key] !== x.otoge);
+    R = { charts, otoge, same, differ: differOpen, baseOnly, added, filled, info, bpmOtoge, bpmFinal, bpmMissing, bpmNoOtoge, bpmDiffer, badEdits };
   }
 
   // ---- 入力欄 ----
@@ -291,16 +298,16 @@
     const inp = el('input');
     inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = placeholder ?? '';
     inp.setAttribute('aria-label', key + ' の定数');
-    if (key in manual.consts) { inp.value = manual.consts[key] === null ? 'x' : String(manual.consts[key]); inp.classList.add('set'); }
+    if (key in edits.consts) { inp.value = edits.consts[key] === null ? 'x' : String(edits.consts[key]); inp.classList.add('set'); }
     inp.addEventListener('change', () => {
       const t = inp.value.trim();
       inp.classList.remove('bad');
-      if (t === '') delete manual.consts[key];
-      else if (/^x$/i.test(t) || t === '削除') manual.consts[key] = null;
+      if (t === '') delete edits.consts[key];
+      else if (/^x$/i.test(t) || t === '削除') edits.consts[key] = null;
       else {
         const v = Number(t);
         if (!constOk(v)) { inp.classList.add('bad'); return; }
-        manual.consts[key] = Math.round(v * 10) / 10;
+        edits.consts[key] = Math.round(v * 10) / 10;
       }
       changed();
     });
@@ -311,14 +318,14 @@
     const inp = el('input', 'bpm');
     inp.type = 'text'; inp.placeholder = placeholder ?? '';
     inp.setAttribute('aria-label', key + ' の BPM');
-    if (key in manual.bpm) { inp.value = String(manual.bpm[key]); inp.classList.add('set'); }
+    if (key in edits.bpm) { inp.value = String(edits.bpm[key]); inp.classList.add('set'); }
     inp.addEventListener('change', () => {
       const t = inp.value.trim();
       inp.classList.remove('bad');
-      if (t === '') delete manual.bpm[key];
+      if (t === '') delete edits.bpm[key];
       else {
         if (!parseBpm(t)) { inp.classList.add('bad'); return; }
-        manual.bpm[key] = /^\d+(\.\d+)?$/.test(t) ? Number(t) : t;
+        edits.bpm[key] = /^\d+(\.\d+)?$/.test(t) ? Number(t) : t;
       }
       changed();
     });
@@ -341,37 +348,47 @@
     const items = [
       ['一致', R.same], ['値が違う', R.differ.length, R.differ.length > 0], ['2fRATE だけ', R.baseOnly.length],
       ['OTOGE DB から足す', R.added.length], ['BPM がない', R.bpmMissing.length, R.bpmMissing.length > 0],
-      ['手動修正', Object.keys(manual.consts).length + Object.keys(manual.bpm).length],
+      ['BPM が違う', R.bpmDiffer.length, R.bpmDiffer.length > 0],
+      ['まだファイルに入っていない変更', editCount(), editCount() > 0],
     ];
-    if (R.badManual.length) items.push(['手動修正の書き間違い', R.badManual.length, true]);
+    if (R.badEdits.length) items.push(['変更の書き間違い', R.badEdits.length, true]);
     for (const [label, n, warn] of items) {
       const d = el('div', warn ? 'warn' : ''); d.append(el('b', null, String(n)), el('span', null, label)); box.append(d);
     }
   }
   function renderCheck() {
-    $('chkDiffer').replaceChildren(table(['曲名', '種別', '難易度', '2fRATE', 'OTOGE DB', '使う値（手動）', ''], R.differ.map((x) => {
+    $('chkDiffer').replaceChildren(table(['曲名', '種別', '難易度', '2fRATE', 'OTOGE DB', '使う値（打ち込む）', ''], R.differ.map((x) => {
       const k = splitKey(x.key), tr = el('tr');
       const td = el('td', 'in'); td.append(constInput(x.key, String(x.base)));
       const b = el('button', 'small', 'OTOGE DB の値にする');
-      b.onclick = () => { manual.consts[x.key] = x.otoge; changed(); };
+      b.onclick = () => { edits.consts[x.key] = x.otoge; changed(); };
       const tdb = el('td'); tdb.append(b);
       tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff),
         el('td', 'num', String(x.base)), el('td', 'num diffv', String(x.otoge)), td, tdb);
       return tr;
     })));
-    $('chkBpm').replaceChildren(table(['曲名', 'BPM（手動）'], R.bpmNoOtoge.map((key) => {
-      const tr = el('tr'), td = el('td', 'in'); td.append(bpmInput(key, '例：180'));
+    $('chkBpmDiffer').replaceChildren(table(['曲名', '2fRATE', 'OTOGE DB', 'BPM（打ち込む）', ''], R.bpmDiffer.map((x) => {
+      const tr = el('tr'), td = el('td', 'in'); td.append(bpmInput(x.key, x.base));
+      const b = el('button', 'small', 'OTOGE DB の値にする');
+      b.onclick = () => { edits.bpm[x.key] = x.otoge; changed(); };
+      const tdb = el('td'); tdb.append(b);
+      const p = x.key.split('|');
+      tr.append(el('td', null, p.length === 3 ? `${showTitle(p[0])}（${p[1]}・MASTER の最大値 ${p[2]}）` : showTitle(x.key)), el('td', null, x.base), el('td', 'diffv', x.otoge), td, tdb);
+      return tr;
+    })));
+    $('chkBpm').replaceChildren(table(['曲名', 'BPM（打ち込む）'], R.bpmNoOtoge.map((key) => {
+      const tr = el('tr'), td = el('td', 'in'); td.append(bpmInput(key, R.bpmFinal[key] || '例：180'));
       const p = key.split('|');
       tr.append(el('td', null, p.length === 3 ? `${showTitle(p[0])}（${p[1]}・MASTER の最大値 ${p[2]}）` : showTitle(key)), td);
       return tr;
     })));
     const hi = R.added.filter((a) => lvOrder(a.level) >= 7);
-    $('chkAddedHi').replaceChildren(table(['曲名', '種別', '難易度', 'Lv', 'OTOGE DB', '使う値（手動）'], hi.map((a) => {
+    $('chkAddedHi').replaceChildren(table(['曲名', '種別', '難易度', 'Lv', 'OTOGE DB', '使う値（打ち込む）'], hi.map((a) => {
       const k = splitKey(a.key), tr = el('tr'), td = el('td', 'in'); td.append(constInput(a.key, String(a.c)));
       tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff), el('td', 'num', a.level), el('td', 'num', String(a.c)), td);
       return tr;
     })));
-    $('chkBaseOnly').replaceChildren(table(['曲名', '種別', '難易度', '2fRATE', '使う値（手動）'], R.baseOnly.map((x) => {
+    $('chkBaseOnly').replaceChildren(table(['曲名', '種別', '難易度', '2fRATE', '使う値（打ち込む）'], R.baseOnly.map((x) => {
       const k = splitKey(x.key), tr = el('tr'), td = el('td', 'in'); td.append(constInput(x.key, String(x.base)));
       tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff), el('td', 'num', String(x.base)), td);
       return tr;
@@ -405,7 +422,7 @@
       const bkeys = Object.keys(R.bpmOtoge).filter((k) => k === title || k.startsWith(title + '|'));
       for (const bk of bkeys) {
         const lab = el('span', 'muted', bk === title ? 'BPM' : `BPM（${bk.split('|')[1]}・最大値 ${bk.split('|')[2]}）`);
-        head.append(lab, bpmInput(bk, R.bpmOtoge[bk] || 'なし'));
+        head.append(lab, bpmInput(bk, R.bpmFinal[bk] || 'なし'));
       }
       box.append(head);
       const rows = map.get(title)
@@ -421,35 +438,42 @@
             el('td', 'num', used == null ? '（なし）' : String(used)), td);
           return tr;
         });
-      box.append(table(['種別', '難易度', 'Lv', '2fRATE', 'OTOGE DB', '使う値', '手動'], rows));
+      box.append(table(['種別', '難易度', 'Lv', '2fRATE', 'OTOGE DB', '使う値', '打ち込む'], rows));
       frag.append(box);
     }
     out.replaceChildren(frag);
   }
   function renderList() {
-    $('listConsts').replaceChildren(table(['キー', '値', ''], Object.entries(manual.consts).sort().map(([k, v]) => {
+    $('listConsts').replaceChildren(table(['譜面', '今の表', '変更後', ''], Object.entries(edits.consts).sort().map(([k, v]) => {
       const tr = el('tr'), b = el('button', 'small', '取り消す');
-      b.onclick = () => { delete manual.consts[k]; changed(); };
+      b.onclick = () => { delete edits.consts[k]; changed(); };
       const td = el('td'); td.append(b);
-      tr.append(el('td', R.badManual.includes(k) ? 'diffv' : null, k), el('td', 'num', v === null ? '削除' : String(v)), td);
+      tr.append(el('td', R.badEdits.includes(k) ? 'diffv' : null, k.split('|').map((x, i) => (i === 0 ? showTitle(x) : x)).join(' | ')),
+        el('td', 'num', k in base ? String(base[k]) : '（なし）'), el('td', 'num', v === null ? '削除' : String(v)), td);
       return tr;
     })));
-    $('listBpm').replaceChildren(table(['曲名', 'BPM', ''], Object.entries(manual.bpm).sort().map(([k, v]) => {
+    $('listBpm').replaceChildren(table(['曲名', '今の表', '変更後', ''], Object.entries(edits.bpm).sort().map(([k, v]) => {
       const tr = el('tr'), b = el('button', 'small', '取り消す');
-      b.onclick = () => { delete manual.bpm[k]; changed(); };
+      b.onclick = () => { delete edits.bpm[k]; changed(); };
       const td = el('td'); td.append(b);
-      tr.append(el('td', R.badManual.includes(k) ? 'diffv' : null, k), el('td', null, String(v)), td);
+      tr.append(el('td', R.badEdits.includes(k) ? 'diffv' : null, showTitle(k.split('|')[0]) + (k.includes('|') ? `（${k.split('|').slice(1).join('・')}）` : '')),
+        el('td', null, baseBpm[k] || '（なし）'), el('td', null, String(v)), td);
       return tr;
     })));
   }
+  const fileText = { consts: () => JSON.stringify(R.filled, null, 1) + '\n', info: () => JSON.stringify(R.info, null, 1) + '\n' };
+  const fileName = { consts: 'maimai_consts_magical.json', info: 'maimai_song_info.json' };
   function renderExport() {
-    const kb = (s) => `${(new Blob([s]).size / 1024).toFixed(0)} KB`;
-    const m = JSON.stringify({ _説明: 'consts_tool.html で作った手動修正。定数は「曲名|ST か DX|難易度（同名の曲は |最大値）」、null はその譜面を消す。BPM は数字か「120-240(180)」の書き方', ...sortObj(manual) }, null, 1) + '\n';
-    const c = JSON.stringify(R.filled, null, 1) + '\n';
-    const i = JSON.stringify(R.info, null, 1) + '\n';
-    $('outManual').value = m; $('outManualInfo').textContent = `${Object.keys(manual.consts).length + Object.keys(manual.bpm).length} 件・${kb(m)}`;
-    $('outConsts').value = c; $('outConstsInfo').textContent = `${Object.keys(R.filled).length} 譜面・${kb(c)}`;
-    $('outInfo').value = i; $('outInfoInfo').textContent = `${Object.keys(R.info).length} 曲・${kb(i)}`;
+    const kb = (t) => `${(new Blob([t]).size / 1024).toFixed(0)} KB`;
+    $('dlConstsInfo').textContent = `${fileName.consts}・${Object.keys(R.filled).length} 譜面・${kb(fileText.consts())}`;
+    $('dlInfoInfo').textContent = `${fileName.info}・${Object.keys(R.info).length} 曲・${kb(fileText.info())}`;
+  }
+  function download(which) {
+    const blob = new Blob([fileText[which]()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fileName[which];
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   let tab = 'check';
   function renderTab() {
@@ -462,9 +486,8 @@
   }
   function renderDraftNote() {
     const n = $('draftNote');
-    const differs = !sameJson(manual, repoManual);
-    n.hidden = !differs;
-    n.textContent = differs ? 'GitHub の手動修正ファイルにまだ保存していない変更があります（「書き出す」の 1 を GitHub に保存すると、この表示は消えます）。' : '';
+    n.hidden = editCount() === 0;
+    n.textContent = n.hidden ? '' : `まだ GitHub のファイルに入っていない変更が ${editCount()} 件あります（「書き出す」でダウンロードしてアップロードすると、次に開いたときにこの表示は消えます）。`;
   }
   function changed() { saveDraft(); compute(); renderSummary(); renderDraftNote(); renderTab(); }
 
@@ -480,18 +503,20 @@
     st.className = 'status'; st.textContent = '読み込み中…';
     $('loadBtn').disabled = true;
     try {
-      const [o, b, m] = await Promise.all([getJson($('srcOtoge').value.trim()), getJson($('srcBase').value.trim()), getJson($('srcManual').value.trim(), true)]);
+      const [o, b, info] = await Promise.all([getJson($('srcOtoge').value.trim()), getJson($('srcBase').value.trim()), getJson($('srcInfo').value.trim(), true)]);
       if (!Array.isArray(o)) throw new Error('OTOGE DB のデータの形が想定と違います');
       if (!b || typeof b !== 'object') throw new Error('定数表の形が想定と違います');
-      songs = o; base = b;
-      repoManual = { consts: pick(m?.consts), bpm: pick(m?.bpm) };
+      songs = o; base = b; baseBpm = flattenBpm(info);
       const draft = loadDraft();
-      manual = draft ? { consts: pick(draft.consts), bpm: pick(draft.bpm) } : JSON.parse(JSON.stringify(repoManual));
+      edits = { consts: pick(draft?.consts), bpm: pick(draft?.bpm) };
+      const before = editCount();
+      pruneEdits(); saveDraft();
+      const m = info;
       compute();
       $('main').hidden = false;
       renderSummary(); renderDraftNote(); renderTab();
       st.className = 'status ok';
-      st.textContent = `読み込みました（OTOGE DB ${songs.length} 曲・定数表 ${Object.keys(base).length} 件・手動修正ファイル ${m ? 'あり' : 'なし'}${draft ? '・このブラウザの下書きを使用' : ''}）。`;
+      st.textContent = `読み込みました（OTOGE DB ${songs.length} 曲・定数表 ${Object.keys(base).length} 件・BPM の表 ${m ? Object.keys(baseBpm).length + ' 件' : 'なし'}${before ? `・ファイルに入っていない変更 ${editCount()} 件（入った ${before - editCount()} 件は消しました）` : ''}）。`;
     } catch (e) {
       st.className = 'status error';
       st.textContent = e.message || String(e);
@@ -504,25 +529,10 @@
   for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => { tab = b.dataset.tab; renderTab(); };
   let qt = null;
   $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(renderSearch, 200); });
-  for (const b of document.querySelectorAll('[data-copy]')) {
-    b.onclick = async () => {
-      const ta = $(b.dataset.copy);
-      try { await navigator.clipboard.writeText(ta.value); b.textContent = 'コピーしました'; }
-      catch { ta.select(); document.execCommand('copy'); b.textContent = 'コピーしました'; }
-      setTimeout(() => { b.textContent = 'コピー'; }, 1500);
-    };
-  }
-  $('importBtn').onclick = () => {
-    try {
-      const m = JSON.parse($('importText').value);
-      manual = { consts: pick(m.consts), bpm: pick(m.bpm) };
-      $('importText').value = '';
-      changed();
-    } catch (e) { alert('読み込めませんでした：' + e.message); }
-  };
+  for (const b of document.querySelectorAll('[data-dl]')) b.onclick = () => download(b.dataset.dl);
   $('resetBtn').onclick = () => {
-    if (!confirm('このブラウザで打ち込んだ手動修正を消して、GitHub の手動修正ファイルの内容に戻します。よろしいですか？')) return;
-    manual = JSON.parse(JSON.stringify(repoManual));
+    if (!confirm('このブラウザで打ち込んだ変更をすべて取り消します。よろしいですか？')) return;
+    edits = { consts: {}, bpm: {} };
     changed();
   };
 })();
