@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2fRATE 定数表・BPM の作業ページ（管理者用）</title>
+<meta name="robots" content="noindex, nofollow">
+<script>
+  // 表示（ダーク／ライト）。2fRATE のページと同じ保存先。まだ選んでいなければライト
+  (() => { let t = 'light'; try { if (localStorage.getItem('2frate-theme') === 'dark') t = 'dark'; } catch {} document.documentElement.dataset.theme = t; })();
+</script>
+<style>
+  /* 2fRATE と共通の配色（管理者用ページと同じ） */
+  :root { --bg: #F4F5F7; --panel: #E6E7EC; --line: #D5D6DE; --ink: #12101F; --sub: #55516E; --accent: #007A99; --on-accent: #F4F5F7;
+    --err: #C0303A; --ok: #1E7A3C; --warn: #8A5A00; --dx: #B8460B; --st: #1565B0; --card: var(--bg);
+    --num: "Chakra Petch", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; --jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; }
+  html[data-theme="dark"] { --bg: #0E0B1F; --panel: #16122E; --line: #2E2858; --ink: #F2F0FF; --sub: #A9A3D6; --accent: #4DE1FF; --on-accent: #0E0B1F;
+    --err: #FF7A85; --ok: #6FD98C; --warn: #FFD86B; --dx: #FFB37A; --st: #7CC4FF; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 14px/1.6 var(--jp); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 14px 60px; }
+  h1 { font-size: 22px; font-weight: 800; margin: 0; padding-bottom: 10px; border-bottom: 2px solid var(--ink); }
+  h2 { font-size: 16px; font-weight: 800; margin: 22px 0 6px; }
+  h3 { font-size: 14px; font-weight: 800; margin: 18px 0 4px; }
+  .lead, .note { color: var(--sub); font-size: 13px; margin: 6px 0 0; }
+  .status { margin-top: 10px; font-size: 13px; color: var(--sub); }
+  .status.error { color: var(--err); font-weight: 700; }
+  .status.ok { color: var(--ok); font-weight: 700; }
+  button { font: inherit; font-weight: 700; padding: 5px 12px; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button.small { font-size: 12px; padding: 2px 8px; font-weight: 500; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text], input[type=search], textarea { font: inherit; padding: 5px 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  input.bad { outline: 2px solid var(--err); }
+  input.set { border-color: var(--accent); border-width: 2px; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  details.src { margin-top: 12px; border: 1px solid var(--line); padding: 8px 12px; background: var(--panel); }
+  details.src summary { cursor: pointer; font-weight: 700; }
+  .src label { display: block; margin-top: 8px; font-size: 12px; color: var(--sub); }
+  .src input { width: 100%; }
+  .row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  .sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0; margin-top: 14px; }
+  .sum div { border: 1px solid var(--line); margin: 0 -1px -1px 0; padding: 8px 10px; background: var(--panel); }
+  .sum b { display: block; font: 700 22px var(--num); }
+  .sum span { font-size: 12px; color: var(--sub); }
+  .sum .warn b { color: var(--warn); }
+  .tabs { display: flex; flex-wrap: wrap; margin-top: 18px; }
+  .tabs button { margin: 0 -1px -1px 0; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); position: relative; z-index: 1; }
+  table { border-collapse: collapse; width: 100%; margin-top: 6px; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: middle; }
+  th { background: var(--panel); font-weight: 700; white-space: nowrap; }
+  td.num { font-family: var(--num); text-align: right; white-space: nowrap; }
+  td.in input { width: 92px; }
+  td.in input.bpm { width: 160px; }
+  .kind-DX { color: var(--dx); font-weight: 700; } .kind-ST { color: var(--st); font-weight: 700; }
+  .diffv { color: var(--warn); font-weight: 700; }
+  .muted { color: var(--sub); }
+  .song { border: 1px solid var(--line); margin-top: 10px; padding: 8px 10px; }
+  .song-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .song-head b { font-size: 15px; }
+  .out { margin-top: 14px; border: 1px solid var(--line); padding: 10px 12px; }
+  .out textarea { width: 100%; height: 160px; font: 12px/1.4 ui-monospace, Consolas, monospace; margin-top: 6px; }
+  .empty { color: var(--sub); font-size: 13px; margin: 6px 0; }
+  .search { width: 100%; margin-top: 10px; padding: 8px 12px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--panel); padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>定数表・BPM の作業ページ（管理者用）</h1>
+  <p class="lead">OTOGE DB のデータと 2fRATE の定数表を読み込んで突き合わせ、足りない定数や BPM を打ち込んで直すページです。直した結果は下の「書き出す」でコピーして、GitHub のファイルに貼り付けます。</p>
+  <p class="note">打ち込んだ値は、このブラウザに自動で保存されます（GitHub に貼り付けるまでは、ほかの人やほかの端末には反映されません）。</p>
+
+  <details class="src">
+    <summary>読み込むデータの場所（ふだんは変えなくて大丈夫です）</summary>
+    <label for="srcOtoge">OTOGE DB の music-ex.json</label>
+    <input type="text" id="srcOtoge" value="https://raw.githubusercontent.com/zvuc/otoge-db/master/maimai/data/music-ex.json">
+    <label for="srcBase">2fRATE の定数表（今使っているもの）</label>
+    <input type="text" id="srcBase" value="consts/maimai_consts_magical.json">
+    <label for="srcManual">手動修正ファイル（なければ空から始めます）</label>
+    <input type="text" id="srcManual" value="consts/manual_overrides.json">
+  </details>
+  <div class="row-btns">
+    <button class="primary" id="loadBtn">読み込む</button>
+    <span class="status" id="status">「読み込む」を押してください。</span>
+  </div>
+
+  <div id="main" hidden>
+    <div class="sum" id="sum"></div>
+    <p class="note" id="draftNote" hidden></p>
+
+    <div class="tabs" role="group" aria-label="表示する内容">
+      <button data-tab="check" aria-pressed="true">要確認</button>
+      <button data-tab="search" aria-pressed="false">曲を探して直す</button>
+      <button data-tab="list" aria-pressed="false">手動修正の一覧</button>
+      <button data-tab="export" aria-pressed="false">書き出す</button>
+    </div>
+
+    <!-- 要確認 -->
+    <section id="tab-check">
+      <p class="note">入力欄に打ち込んで Enter（または欄の外を押す）で反映します。定数は 0〜15.9 の数字、BPM は <code>180</code> や <code>120-240(180)</code> のように書きます。空にすると手動修正を取り消し、定数の欄に <code>x</code> と書くとその譜面を表から消します。</p>
+      <h2>値が違う譜面（2fRATE の表と OTOGE DB）</h2>
+      <div id="chkDiffer"></div>
+      <h2>BPM がない曲（OTOGE DB に BPM がない曲。入れた値は青い枠になります）</h2>
+      <div id="chkBpm"></div>
+      <h2>OTOGE DB から足した Lv7 以上の譜面（新曲など）</h2>
+      <div id="chkAddedHi"></div>
+      <h2>2fRATE の表にだけある譜面（OTOGE DB で定数が見つからない）</h2>
+      <p class="note">今の表の値をそのまま使います。直したいときだけ打ち込んでください。</p>
+      <div id="chkBaseOnly"></div>
+    </section>
+
+    <!-- 曲を探して直す -->
+    <section id="tab-search" hidden>
+      <input type="search" class="search" id="q" placeholder="曲名の一部を入力（例：Link）" aria-label="曲名で探す">
+      <div id="searchOut"></div>
+    </section>
+
+    <!-- 手動修正の一覧 -->
+    <section id="tab-list" hidden>
+      <h2>手動で直した定数</h2>
+      <div id="listConsts"></div>
+      <h2>手動で直した BPM</h2>
+      <div id="listBpm"></div>
+      <h2>手動修正をまとめて読み込む</h2>
+      <p class="note">ほかの端末で作った手動修正（manual_overrides.json の中身）を貼り付けて読み込めます。今の手動修正は置き換わります。</p>
+      <textarea id="importText" style="width:100%;height:100px"></textarea>
+      <div class="row-btns">
+        <button id="importBtn">貼り付けた内容で置き換える</button>
+        <button id="resetBtn">GitHub の手動修正ファイルの内容に戻す</button>
+      </div>
+    </section>
+
+    <!-- 書き出す -->
+    <section id="tab-export" hidden>
+      <p class="note">それぞれ「コピー」を押し、GitHub でファイルを開いて「Edit」（鉛筆）→ 中身をすべて消して貼り付け → 「Commit changes」で保存します。ファイルがまだないときは「Add file」→「Create new file」で作ります。</p>
+      <div class="out">
+        <b>1. 手動修正ファイル</b>　<code>consts/manual_overrides.json</code>
+        <p class="note">打ち込んだ値の控えです。次にこのページを開いたときに読み込まれます。先にこれを保存してください。</p>
+        <div class="row-btns"><button data-copy="outManual">コピー</button><span class="status" id="outManualInfo"></span></div>
+        <textarea id="outManual" readonly></textarea>
+      </div>
+      <div class="out">
+        <b>2. 定数表</b>　<code>consts/maimai_consts_magical.json</code>（今の表を置き換える）
+        <p class="note">今の表に、足りない譜面（Lv6 以下など）を OTOGE DB から足し、手動修正を反映したものです。置き換えると、ブックマークレットと連携の計算の両方に使われます。</p>
+        <div class="row-btns"><button data-copy="outConsts">コピー</button><span class="status" id="outConstsInfo"></span></div>
+        <textarea id="outConsts" readonly></textarea>
+      </div>
+      <div class="out">
+        <b>3. BPM の表</b>　<code>consts/maimai_song_info.json</code>
+        <p class="note">曲ごとの BPM です（今はまだどのページでも使っていません）。</p>
+        <div class="row-btns"><button data-copy="outInfo">コピー</button><span class="status" id="outInfoInfo"></span></div>
+        <textarea id="outInfo" readonly></textarea>
+      </div>
+    </section>
+
+    <p class="note" style="margin-top:28px">定数の一部と BPM は OTOGE DB（<a href="https://github.com/zvuc/otoge-db" target="_blank" rel="noopener">zvuc/otoge-db</a>）のデータを使っています。</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const DIFFS = [['bas', 'BASIC'], ['adv', 'ADVANCED'], ['exp', 'EXPERT'], ['mas', 'MASTER'], ['remas', 'Re:MASTER']];
+  const DIFF_NAMES = DIFFS.map(([, d]) => d);
+  const KINDS = [['lev_', 'ST'], ['dx_lev_', 'DX']];
+  const DRAFT_KEY = '2frate-consts-tool-draft';
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  // 曲名が全角スペースだけの曲（「　」）は、見えるように書き換えて表示する
+  const showTitle = (t) => (t.trim() === '' ? '「　」（全角スペースの曲名）' : t);
+  const lvOrder = (l) => (l ? parseFloat(l) + (String(l).endsWith('+') ? 0.5 : 0) : 0);
+
+  let songs = null, base = null, repoManual = { consts: {}, bpm: {} };
+  let manual = { consts: {}, bpm: {} };
+  let R = null; // 計算結果
+
+  // ---- 保存（このブラウザ） ----
+  function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(manual)); } catch {} }
+  function loadDraft() { try { const t = localStorage.getItem(DRAFT_KEY); return t ? JSON.parse(t) : null; } catch { return null; } }
+  const pick = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => !k.startsWith('_')));
+  const sameJson = (a, b) => JSON.stringify(sortObj(a)) === JSON.stringify(sortObj(b));
+  function sortObj(o) { return { consts: Object.fromEntries(Object.entries(o.consts).sort()), bpm: Object.fromEntries(Object.entries(o.bpm).sort()) }; }
+
+  // ---- BPM の書き方を読む ----
+  function parseBpm(raw) {
+    const t = String(raw ?? '').trim();
+    if (!t) return null;
+    const nums = (t.replace(/\*\d+/g, '').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+    if (!nums.length) return null;
+    const paren = t.match(/\(([^)]*)\)/);
+    const inParen = paren ? (paren[1].match(/\d+(?:\.\d+)?/g) || []).map(Number) : [];
+    return { raw: t, main: inParen.length === 1 ? inParen[0] : nums[0], min: Math.min(...nums), max: Math.max(...nums) };
+  }
+  const constOk = (v) => typeof v === 'number' && v > 0 && v < 16;
+  function keyOk(key) {
+    const p = key.split('|');
+    return (p.length === 3 || p.length === 4) && (p[1] === 'ST' || p[1] === 'DX') && DIFF_NAMES.includes(p[2]) && (p.length === 3 || /^\d+$/.test(p[3]));
+  }
+
+  // ---- 突き合わせ（otoge_consts.js と同じ扱い） ----
+  function compute() {
+    const charts = [];
+    for (const s of songs) {
+      if (s.catcode === '宴会場' || s.deleted_date) continue;
+      for (const [pre, kind] of KINDS) for (const [d, diff] of DIFFS) {
+        const level = s[pre + d];
+        if (!level) continue;
+        const c = Number(s[pre + d + '_i']);
+        const notes = Number(s[pre + d + '_notes']);
+        charts.push({ title: s.title, kind, diff, level, c: s[pre + d + '_i'] && c > 0 && c < 16 ? Math.round(c * 10) / 10 : null,
+          max: Number.isInteger(notes) && notes > 0 ? notes * 3 : null });
+      }
+    }
+    const keyCount = new Map();
+    for (const x of charts) { const k = `${x.title}|${x.kind}|${x.diff}`; keyCount.set(k, (keyCount.get(k) || 0) + 1); }
+    // 2fRATE の表で使うキー（同名の曲は最大値つき）
+    for (const x of charts) {
+      const k = `${x.title}|${x.kind}|${x.diff}`;
+      x.key = keyCount.get(k) > 1 ? (x.max == null ? null : `${k}|${x.max}`) : k;
+    }
+    const otoge = {};
+    for (const x of charts) if (x.key && x.c != null) otoge[x.key] = x.c;
+    const lookup = (t, title, kind, diff, max) => {
+      const k = `${title}|${kind}|${diff}`;
+      if (max != null && typeof t[`${k}|${max}`] === 'number') return t[`${k}|${max}`];
+      return typeof t[k] === 'number' ? t[k] : undefined;
+    };
+    const differ = [], baseOnly = [];
+    let same = 0;
+    for (const [key, v] of Object.entries(base)) {
+      const [title, kind, diff, mx] = key.split('|');
+      const o = lookup(otoge, title, kind, diff, mx ? Number(mx) : null);
+      if (o === undefined) baseOnly.push({ key, base: v });
+      else if (Math.abs(o - v) < 1e-9) same++;
+      else differ.push({ key, base: v, otoge: o });
+    }
+    const filled = { ...base };
+    const added = [];
+    for (const x of charts) {
+      if (!x.key || x.c == null || lookup(base, x.title, x.kind, x.diff, x.max) !== undefined || x.key in filled) continue;
+      filled[x.key] = x.c;
+      added.push({ key: x.key, c: x.c, level: x.level });
+    }
+    // 手動修正（定数）
+    const badManual = [];
+    for (const [key, v] of Object.entries(manual.consts)) {
+      if (!keyOk(key)) { badManual.push(key); continue; }
+      if (v === null) delete filled[key];
+      else if (constOk(v)) filled[key] = Math.round(v * 10) / 10;
+      else badManual.push(key);
+    }
+    // BPM
+    const titleCount = new Map();
+    for (const s of songs) if (s.catcode !== '宴会場' && !s.deleted_date) titleCount.set(s.title, (titleCount.get(s.title) || 0) + 1);
+    const info = {}, bpmOtoge = {};
+    const bpmMissing = [], bpmNoOtoge = []; // bpmNoOtoge：OTOGE DB に BPM がない曲（手動で入れた曲も含む）
+    for (const s of songs) {
+      if (s.catcode === '宴会場' || s.deleted_date) continue;
+      const dup = titleCount.get(s.title) > 1;
+      const pre = s.dx_lev_mas ? 'dx_lev_' : 'lev_';
+      const n = Number(s[pre + 'mas_notes']);
+      const bkey = dup ? `${s.title}|${pre === 'dx_lev_' ? 'DX' : 'ST'}|${Number.isInteger(n) ? n * 3 : ''}` : s.title;
+      const bpm = parseBpm(s.bpm);
+      bpmOtoge[bkey] = bpm ? bpm.raw : '';
+      if (!bpm) { bpmNoOtoge.push(bkey); if (!(bkey in manual.bpm)) bpmMissing.push(bkey); continue; }
+      if (dup) (info[s.title] ||= []).push({ ...bpm, kind: pre === 'dx_lev_' ? 'DX' : 'ST', masterMax: Number.isInteger(n) ? n * 3 : null });
+      else info[s.title] = bpm;
+    }
+    for (const [key, v] of Object.entries(manual.bpm)) {
+      const bpm = parseBpm(v);
+      if (!bpm) { badManual.push(key); continue; }
+      const p = key.split('|');
+      if (p.length === 3) {
+        const list = Array.isArray(info[p[0]]) ? info[p[0]] : [];
+        const i = list.findIndex((x) => x.kind === p[1] && String(x.masterMax) === p[2]);
+        const entry = { ...bpm, kind: p[1], masterMax: Number(p[2]) };
+        if (i >= 0) list[i] = entry; else list.push(entry);
+        info[p[0]] = list;
+      } else if (p.length === 1) info[key] = bpm;
+      else badManual.push(key);
+    }
+    R = { charts, otoge, same, differ, baseOnly, added, filled, info, bpmOtoge, bpmMissing, bpmNoOtoge, badManual };
+  }
+
+  // ---- 入力欄 ----
+  // 定数：空＝取り消し、x＝削除、数字＝その値
+  function constInput(key, placeholder) {
+    const inp = el('input');
+    inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = placeholder ?? '';
+    inp.setAttribute('aria-label', key + ' の定数');
+    if (key in manual.consts) { inp.value = manual.consts[key] === null ? 'x' : String(manual.consts[key]); inp.classList.add('set'); }
+    inp.addEventListener('change', () => {
+      const t = inp.value.trim();
+      inp.classList.remove('bad');
+      if (t === '') delete manual.consts[key];
+      else if (/^x$/i.test(t) || t === '削除') manual.consts[key] = null;
+      else {
+        const v = Number(t);
+        if (!constOk(v)) { inp.classList.add('bad'); return; }
+        manual.consts[key] = Math.round(v * 10) / 10;
+      }
+      changed();
+    });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+    return inp;
+  }
+  function bpmInput(key, placeholder) {
+    const inp = el('input', 'bpm');
+    inp.type = 'text'; inp.placeholder = placeholder ?? '';
+    inp.setAttribute('aria-label', key + ' の BPM');
+    if (key in manual.bpm) { inp.value = String(manual.bpm[key]); inp.classList.add('set'); }
+    inp.addEventListener('change', () => {
+      const t = inp.value.trim();
+      inp.classList.remove('bad');
+      if (t === '') delete manual.bpm[key];
+      else {
+        if (!parseBpm(t)) { inp.classList.add('bad'); return; }
+        manual.bpm[key] = /^\d+(\.\d+)?$/.test(t) ? Number(t) : t;
+      }
+      changed();
+    });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+    return inp;
+  }
+  function kindCell(kind) { const td = el('td'); td.append(el('span', 'kind-' + kind, kind)); return td; }
+  function table(heads, rows) {
+    if (!rows.length) return el('p', 'empty', 'ありません。');
+    const t = el('table');
+    const tr = el('tr'); heads.forEach((h) => tr.append(el('th', null, h))); t.append(tr);
+    rows.forEach((r) => t.append(r));
+    return t;
+  }
+  function splitKey(key) { const [title, kind, diff, max] = key.split('|'); return { title, kind, diff, max }; }
+
+  // ---- 表示 ----
+  function renderSummary() {
+    const box = $('sum'); box.textContent = '';
+    const items = [
+      ['一致', R.same], ['値が違う', R.differ.length, R.differ.length > 0], ['2fRATE だけ', R.baseOnly.length],
+      ['OTOGE DB から足す', R.added.length], ['BPM がない', R.bpmMissing.length, R.bpmMissing.length > 0],
+      ['手動修正', Object.keys(manual.consts).length + Object.keys(manual.bpm).length],
+    ];
+    if (R.badManual.length) items.push(['手動修正の書き間違い', R.badManual.length, true]);
+    for (const [label, n, warn] of items) {
+      const d = el('div', warn ? 'warn' : ''); d.append(el('b', null, String(n)), el('span', null, label)); box.append(d);
+    }
+  }
+  function renderCheck() {
+    $('chkDiffer').replaceChildren(table(['曲名', '種別', '難易度', '2fRATE', 'OTOGE DB', '使う値（手動）', ''], R.differ.map((x) => {
+      const k = splitKey(x.key), tr = el('tr');
+      const td = el('td', 'in'); td.append(constInput(x.key, String(x.base)));
+      const b = el('button', 'small', 'OTOGE DB の値にする');
+      b.onclick = () => { manual.consts[x.key] = x.otoge; changed(); };
+      const tdb = el('td'); tdb.append(b);
+      tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff),
+        el('td', 'num', String(x.base)), el('td', 'num diffv', String(x.otoge)), td, tdb);
+      return tr;
+    })));
+    $('chkBpm').replaceChildren(table(['曲名', 'BPM（手動）'], R.bpmNoOtoge.map((key) => {
+      const tr = el('tr'), td = el('td', 'in'); td.append(bpmInput(key, '例：180'));
+      const p = key.split('|');
+      tr.append(el('td', null, p.length === 3 ? `${showTitle(p[0])}（${p[1]}・MASTER の最大値 ${p[2]}）` : showTitle(key)), td);
+      return tr;
+    })));
+    const hi = R.added.filter((a) => lvOrder(a.level) >= 7);
+    $('chkAddedHi').replaceChildren(table(['曲名', '種別', '難易度', 'Lv', 'OTOGE DB', '使う値（手動）'], hi.map((a) => {
+      const k = splitKey(a.key), tr = el('tr'), td = el('td', 'in'); td.append(constInput(a.key, String(a.c)));
+      tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff), el('td', 'num', a.level), el('td', 'num', String(a.c)), td);
+      return tr;
+    })));
+    $('chkBaseOnly').replaceChildren(table(['曲名', '種別', '難易度', '2fRATE', '使う値（手動）'], R.baseOnly.map((x) => {
+      const k = splitKey(x.key), tr = el('tr'), td = el('td', 'in'); td.append(constInput(x.key, String(x.base)));
+      tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff), el('td', 'num', String(x.base)), td);
+      return tr;
+    })));
+  }
+  function renderSearch() {
+    const q = $('q').value.trim().toLowerCase();
+    const out = $('searchOut');
+    if (!q) { out.replaceChildren(el('p', 'empty', '曲名の一部を入力すると、その曲の譜面と BPM を直せます。')); return; }
+    // 曲ごとにまとめる（OTOGE DB の譜面＋2fRATE の表にだけある譜面）
+    const map = new Map();
+    for (const x of R.charts) if (x.title.toLowerCase().includes(q)) {
+      if (!map.has(x.title)) map.set(x.title, []);
+      map.get(x.title).push({ key: x.key, kind: x.kind, diff: x.diff, level: x.level, otoge: x.c, max: x.max });
+    }
+    for (const key of Object.keys(base)) {
+      const k = splitKey(key);
+      if (!k.title.toLowerCase().includes(q)) continue;
+      const list = map.get(k.title) || [];
+      if (!list.some((c) => c.key === key)) list.push({ key, kind: k.kind, diff: k.diff, level: '', otoge: null, max: k.max ? Number(k.max) : null });
+      map.set(k.title, list);
+    }
+    const titles = [...map.keys()].slice(0, 30);
+    if (!titles.length) { out.replaceChildren(el('p', 'empty', '見つかりませんでした。')); return; }
+    const frag = document.createDocumentFragment();
+    if (map.size > 30) frag.append(el('p', 'note', `${map.size} 曲見つかりました。最初の 30 曲を表示しています。`));
+    for (const title of titles) {
+      const box = el('div', 'song'), head = el('div', 'song-head');
+      head.append(el('b', null, showTitle(title)));
+      // BPM（同名の曲は種別と MASTER の最大値で分ける）
+      const bkeys = Object.keys(R.bpmOtoge).filter((k) => k === title || k.startsWith(title + '|'));
+      for (const bk of bkeys) {
+        const lab = el('span', 'muted', bk === title ? 'BPM' : `BPM（${bk.split('|')[1]}・最大値 ${bk.split('|')[2]}）`);
+        head.append(lab, bpmInput(bk, R.bpmOtoge[bk] || 'なし'));
+      }
+      box.append(head);
+      const rows = map.get(title)
+        .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'ST' ? -1 : 1) || DIFF_NAMES.indexOf(a.diff) - DIFF_NAMES.indexOf(b.diff) || (a.max || 0) - (b.max || 0))
+        .map((c) => {
+          const tr = el('tr');
+          const baseV = c.key && typeof base[c.key] === 'number' ? base[c.key] : null;
+          const used = c.key && typeof R.filled[c.key] === 'number' ? R.filled[c.key] : null;
+          const td = el('td', 'in');
+          if (c.key) td.append(constInput(c.key, used == null ? '' : String(used))); else td.append(el('span', 'muted', '（同名の曲で見分けられない）'));
+          tr.append(kindCell(c.kind), el('td', null, c.diff + (c.max ? `（最大値 ${c.max}）` : '')), el('td', 'num', c.level || '—'),
+            el('td', 'num', baseV == null ? '—' : String(baseV)), el('td', 'num' + (baseV != null && c.otoge != null && baseV !== c.otoge ? ' diffv' : ''), c.otoge == null ? '—' : String(c.otoge)),
+            el('td', 'num', used == null ? '（なし）' : String(used)), td);
+          return tr;
+        });
+      box.append(table(['種別', '難易度', 'Lv', '2fRATE', 'OTOGE DB', '使う値', '手動'], rows));
+      frag.append(box);
+    }
+    out.replaceChildren(frag);
+  }
+  function renderList() {
+    $('listConsts').replaceChildren(table(['キー', '値', ''], Object.entries(manual.consts).sort().map(([k, v]) => {
+      const tr = el('tr'), b = el('button', 'small', '取り消す');
+      b.onclick = () => { delete manual.consts[k]; changed(); };
+      const td = el('td'); td.append(b);
+      tr.append(el('td', R.badManual.includes(k) ? 'diffv' : null, k), el('td', 'num', v === null ? '削除' : String(v)), td);
+      return tr;
+    })));
+    $('listBpm').replaceChildren(table(['曲名', 'BPM', ''], Object.entries(manual.bpm).sort().map(([k, v]) => {
+      const tr = el('tr'), b = el('button', 'small', '取り消す');
+      b.onclick = () => { delete manual.bpm[k]; changed(); };
+      const td = el('td'); td.append(b);
+      tr.append(el('td', R.badManual.includes(k) ? 'diffv' : null, k), el('td', null, String(v)), td);
+      return tr;
+    })));
+  }
+  function renderExport() {
+    const kb = (s) => `${(new Blob([s]).size / 1024).toFixed(0)} KB`;
+    const m = JSON.stringify({ _説明: 'consts_tool.html で作った手動修正。定数は「曲名|ST か DX|難易度（同名の曲は |最大値）」、null はその譜面を消す。BPM は数字か「120-240(180)」の書き方', ...sortObj(manual) }, null, 1) + '\n';
+    const c = JSON.stringify(R.filled, null, 1) + '\n';
+    const i = JSON.stringify(R.info, null, 1) + '\n';
+    $('outManual').value = m; $('outManualInfo').textContent = `${Object.keys(manual.consts).length + Object.keys(manual.bpm).length} 件・${kb(m)}`;
+    $('outConsts').value = c; $('outConstsInfo').textContent = `${Object.keys(R.filled).length} 譜面・${kb(c)}`;
+    $('outInfo').value = i; $('outInfoInfo').textContent = `${Object.keys(R.info).length} 曲・${kb(i)}`;
+  }
+  let tab = 'check';
+  function renderTab() {
+    for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+    for (const t of ['check', 'search', 'list', 'export']) $('tab-' + t).hidden = t !== tab;
+    if (tab === 'check') renderCheck();
+    if (tab === 'search') renderSearch();
+    if (tab === 'list') renderList();
+    if (tab === 'export') renderExport();
+  }
+  function renderDraftNote() {
+    const n = $('draftNote');
+    const differs = !sameJson(manual, repoManual);
+    n.hidden = !differs;
+    n.textContent = differs ? 'GitHub の手動修正ファイルにまだ保存していない変更があります（「書き出す」の 1 を GitHub に保存すると、この表示は消えます）。' : '';
+  }
+  function changed() { saveDraft(); compute(); renderSummary(); renderDraftNote(); renderTab(); }
+
+  // ---- 読み込み ----
+  async function getJson(url, optional) {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (optional && r.status === 404) return null;
+    if (!r.ok) throw new Error(`${url} を読み込めませんでした（HTTP ${r.status}）`);
+    return r.json();
+  }
+  async function load() {
+    const st = $('status');
+    st.className = 'status'; st.textContent = '読み込み中…';
+    $('loadBtn').disabled = true;
+    try {
+      const [o, b, m] = await Promise.all([getJson($('srcOtoge').value.trim()), getJson($('srcBase').value.trim()), getJson($('srcManual').value.trim(), true)]);
+      if (!Array.isArray(o)) throw new Error('OTOGE DB のデータの形が想定と違います');
+      if (!b || typeof b !== 'object') throw new Error('定数表の形が想定と違います');
+      songs = o; base = b;
+      repoManual = { consts: pick(m?.consts), bpm: pick(m?.bpm) };
+      const draft = loadDraft();
+      manual = draft ? { consts: pick(draft.consts), bpm: pick(draft.bpm) } : JSON.parse(JSON.stringify(repoManual));
+      compute();
+      $('main').hidden = false;
+      renderSummary(); renderDraftNote(); renderTab();
+      st.className = 'status ok';
+      st.textContent = `読み込みました（OTOGE DB ${songs.length} 曲・定数表 ${Object.keys(base).length} 件・手動修正ファイル ${m ? 'あり' : 'なし'}${draft ? '・このブラウザの下書きを使用' : ''}）。`;
+    } catch (e) {
+      st.className = 'status error';
+      st.textContent = e.message || String(e);
+    } finally {
+      $('loadBtn').disabled = false;
+    }
+  }
+
+  $('loadBtn').onclick = load;
+  for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => { tab = b.dataset.tab; renderTab(); };
+  let qt = null;
+  $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(renderSearch, 200); });
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.onclick = async () => {
+      const ta = $(b.dataset.copy);
+      try { await navigator.clipboard.writeText(ta.value); b.textContent = 'コピーしました'; }
+      catch { ta.select(); document.execCommand('copy'); b.textContent = 'コピーしました'; }
+      setTimeout(() => { b.textContent = 'コピー'; }, 1500);
+    };
+  }
+  $('importBtn').onclick = () => {
+    try {
+      const m = JSON.parse($('importText').value);
+      manual = { consts: pick(m.consts), bpm: pick(m.bpm) };
+      $('importText').value = '';
+      changed();
+    } catch (e) { alert('読み込めませんでした：' + e.message); }
+  };
+  $('resetBtn').onclick = () => {
+    if (!confirm('このブラウザで打ち込んだ手動修正を消して、GitHub の手動修正ファイルの内容に戻します。よろしいですか？')) return;
+    manual = JSON.parse(JSON.stringify(repoManual));
+    changed();
+  };
+})();
+</script>
+</body>
+</html>
