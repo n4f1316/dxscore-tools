@@ -9,7 +9,7 @@
 <link rel="icon" href="logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="logo/apple-touch-icon.png">
 <link rel="stylesheet" href="2frate.css?v=20261201a">
-<script src="2frate-i18n.js?v=20261201a"></script>
+<script src="2frate-i18n.js?v=20261202a"></script>
 <script src="2frate-theme.js?v=20261201a"></script>
 </head>
 <body class="pg-ranking">
@@ -760,10 +760,14 @@
 
     // 中国版：記録の出どころ（連携アプリ）を明記する
     const vias = [...new Set(all.filter((r) => regionOfRow(r) === 'cn' && r.via).map((r) => r.via))];
-    $('srcNote').hidden = region !== 'cn';
-    $('srcNote').textContent = region === 'cn'
+    // 全世界の達成数：地域ごとに収録曲数が違うので、同じ条件の比較ではないことを書いておく
+    const note = region === 'cn'
       ? T('中国版の記録は、連携アプリ（{0}）から受け取ったものです。2fRATE は記録の取得方法に関与していません。', vias.join(T('、')) || 'Stellar')
-      : '';
+      : region === 'all' && mode.count
+        ? T('全世界の達成数は、日本版・International版・中国版で収録されている曲の数が違うため、同じ条件での比較ではありません（収録曲の多い日本版が有利になります）。')
+        : '';
+    $('srcNote').hidden = !note;
+    $('srcNote').textContent = note;
 
     const list = el('div', 'list');
     if (!items.length) list.appendChild(el('div', 'empty', T('該当する記録はありません。')));

@@ -1226,3 +1226,16 @@ window.I18N.add({
   "中国版（舞萌DX）の記録は、連携アプリ（Stellar）から受け取ったものです。2fRATE は中国版の記録の取得方法に関与していません。中国版の記録は、受け取ったスコアをもとに 2fRATE が計算し直しています（譜面定数は日本版のものを使います）。": "国服（舞萌DX）的记录来自合作应用（Stellar）。2fRATE 不参与国服记录的获取方式。国服的记录由 2fRATE 根据收到的分数重新计算（谱面定数使用日服的数据）。"
  }
 });
+
+// ===== 全世界の達成数の注記 =====
+window.I18N.add({
+ "en": {
+  "全世界の達成数は、日本版・International版・中国版で収録されている曲の数が違うため、同じ条件での比較ではありません（収録曲の多い日本版が有利になります）。": "In the Worldwide ranking, achievement counts are not a like-for-like comparison: the Japan, International and China versions have different numbers of songs (the Japan version, with the most songs, has an advantage)."
+ },
+ "ko": {
+  "全世界の達成数は、日本版・International版・中国版で収録されている曲の数が違うため、同じ条件での比較ではありません（収録曲の多い日本版が有利になります）。": "전 세계 달성 수는 일본판·International판·중국판의 수록곡 수가 달라 같은 조건의 비교가 아닙니다 (수록곡이 많은 일본판이 유리합니다)."
+ },
+ "zh": {
+  "全世界の達成数は、日本版・International版・中国版で収録されている曲の数が違うため、同じ条件での比較ではありません（収録曲の多い日本版が有利になります）。": "全世界的达成数在日服、国际服、国服之间收录曲数不同，因此并非同等条件下的比较（收录曲最多的日服更有利）。"
+ }
+});
