@@ -14,6 +14,7 @@
   const DIFF_COUNT = 5;      // BASIC〜Re:MASTER
 
   const GENRE_URL = (d) => `/maimai-mobile/record/musicGenre/search/?genre=99&diff=${d}`;
+  const VERSION_URL = '/maimai-mobile/record/musicVersion/'; // バージョン別ページ（選択肢の最後が最新バージョン）
   const LEVEL_URL = (n) => `/maimai-mobile/record/musicLevel/search/?level=${n}`;
 
   const SEL = {
@@ -38,6 +39,35 @@
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const round1 = (x) => Math.round(x * 10) / 10;
+
+  // 最新バージョンの名前を、バージョン別ページの選択肢から取る（取れなければ空文字）
+  async function detectLatestVersion() {
+    try {
+      const res = await fetch(VERSION_URL, { credentials: 'include' });
+      if (!res.ok) return '';
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      // name に version を含む選択欄を優先し、なければ「maimai」を含む選択肢がある選択欄を使う
+      const selects = [...doc.querySelectorAll('select')];
+      const sel = selects.find((x) => /version/i.test(x.name || '')) ||
+        selects.find((x) => [...x.options].some((o) => /maimai/i.test(o.textContent)));
+      if (!sel) return '';
+      // 値が数字なら一番大きいもの、そうでなければ最後の選択肢を最新とみなす
+      const opts = [...sel.options].filter((o) => o.textContent.trim());
+      const num = opts.filter((o) => /^\d+$/.test(o.value));
+      const latest = num.length ? num.reduce((a, b) => (Number(b.value) > Number(a.value) ? b : a)) : opts[opts.length - 1];
+      return latest ? latest.textContent.replace(/\s+/g, ' ').trim() : '';
+    } catch {
+      return '';
+    }
+  }
+  // バージョン名 → ファイル名に使う短い名前（例：「maimai でらっくす CiRCLE PLUS」→「circleplus」）
+  function versionSlug(name) {
+    return String(name || '')
+      .replace(/^maimai\s*(でらっくす|DX|ＤＸ)?\s*/i, '')
+      .replace(/^でらっくす\s*/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+  }
 
   // level パラメータ → 表示ラベルと定数の範囲、段数
   function levelInfo(n) {
@@ -294,10 +324,26 @@
     genreLine.textContent = `ジャンル順：${genreOrder.join(' → ')}`;
 
     const blob = new Blob([JSON.stringify(consts, null, 1)], { type: 'application/json' });
+    // ファイル名は最新バージョンから作る（例：maimai_consts_circleplus.json）。欄で直せる
+    const versionName = await detectLatestVersion();
+    const verBox = document.createElement('p');
+    verBox.style.cssText = 'font-size:13px;margin:8px 0 4px;';
+    const verLabel = document.createElement('label');
+    verLabel.textContent = versionName ? `最新バージョン：${versionName}　ファイル名：maimai_consts_` : '最新バージョンを読み取れませんでした。ファイル名：maimai_consts_';
+    const verInput = document.createElement('input');
+    verInput.type = 'text';
+    verInput.value = versionSlug(versionName);
+    verInput.placeholder = '例：circleplus';
+    verInput.style.cssText = 'font-size:13px;padding:2px 6px;width:140px;';
+    verLabel.appendChild(verInput);
+    verLabel.appendChild(document.createTextNode('.json'));
+    verBox.appendChild(verLabel);
     const dl = document.createElement('a');
     dl.href = URL.createObjectURL(blob);
-    dl.download = 'maimai_consts.json';
-    dl.textContent = '定数表（maimai_consts.json）をダウンロード';
+    const fileNameNow = () => `maimai_consts_${verInput.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'latest'}.json`;
+    const syncName = () => { dl.download = fileNameNow(); dl.textContent = `定数表（${dl.download}）をダウンロード`; };
+    verInput.addEventListener('input', syncName);
+    syncName();
     dl.style.cssText = `display:inline-block;margin:4px 0 16px;padding:8px 16px;font-size:15px;font-weight:bold;text-decoration:none;background:${T.accent};color:${T.onAccent};`;
 
     const h1 = document.createElement('h3');
@@ -317,7 +363,7 @@
       ])
     );
 
-    ui.body.append(summary, genreLine, dl, h1, levelTable, h2, unresolvedTable);
+    ui.body.append(summary, genreLine, verBox, dl, h1, levelTable, h2, unresolvedTable);
     console.log('定数表', consts);
     console.log('未確定の譜面', unresolved);
   } catch (e) {
