@@ -32,7 +32,7 @@
     <p class="foot">
       単曲レート値 =（譜面定数 × 譜面定数 × ☆の整数部分 ＋ 譜面定数 × 譜面定数 × ☆の小数部分 × 0.5）÷ 100。
       「☆6まで」「☆5まで」は、上限を超える☆をその上限として計算します。☆が上限（☆7まで は☆7、☆6まで は☆6、☆5まで は☆5）に達した譜面は ＋0.1 です。☆1未満は0です。<br>
-      全国ランキング上位100人のうち☆6以上が20人以下の譜面は、☆6以上で「☆7まで」「☆6まで」に希少ボーナス（20人以下 ＋0.05、10人以下 ＋0.10、3人以下 ＋0.15）が加わります。<br>
+      【α版の検証中】希少ボーナスはやめ、BPM が 3600 の約数でない曲（非族）の譜面は、☆1以上で3種類すべてのレートに非族ボーナスが加わります（値は検証中のため、計算欄で切り替えられます）。BPM が分からない曲には加わりません。<br>
       ☆の基準：☆7 100%、☆6 99%以上、☆5 97%以上、☆4 95%以上、☆3 93%以上、☆2 90%以上、☆1 85%以上。<br>
       非公式のファンメイドツールです。株式会社セガおよび関連会社とは一切関係ありません。楽曲・ジャケット画像・アイコン画像の著作権は、株式会社セガおよび各権利者に帰属します。ジャケット画像・アイコン画像は公式サイトの画像を表示しているもので、本ツールでは保存・配布していません。権利者の方からご連絡をいただいた場合は、該当部分の公開停止などに速やかに対応します。<br>
       © 2026 なふ（2fRATE）。2fRATE のプログラム・デザイン・ロゴの無断転載・無断使用を禁じます。
@@ -72,6 +72,34 @@
     { maxPeople: 20, add: 0.05 },
   ];
   const STATS_DIR = 'ranking/'; // 全国ランキングの集計（レベルごとの JSON）
+  // 【α版の検証】希少ボーナスをやめ、非族ボーナスを試す
+  //   族（3600族）：基本 BPM が 3600 の約数の曲。非族の曲の譜面は、☆1以上で3種類すべてのレートに加算する
+  const RARE_ENABLED = false;
+  const SONG_INFO_URL = '../consts/maimai_song_info.json';
+  const NONZOKU_KEY = '2frate-alpha-nonzoku-bonus';
+  const NONZOKU_CHOICES = [0, 0.05, 0.1, 0.15, 0.2, 0.3];
+  let nonZokuBonus = (() => {
+    try { const t = localStorage.getItem(NONZOKU_KEY); const v = Number(t); return t !== null && NONZOKU_CHOICES.includes(v) ? v : 0.1; } catch { return 0.1; }
+  })();
+  const isZokuBpm = (bpm) => Number.isInteger(bpm) && 3600 % bpm === 0;
+  // BPM の表を「曲名 → [BPM, …]」にする（今の形 {"曲名": 180, "曲名|ST|1839": 198}・前の形 {raw, main, …} のどちらも読める）
+  function readSongInfo(info) {
+    const map = new Map();
+    const add = (title, bpm) => { if (typeof bpm === 'number' && bpm > 0) { if (!map.has(title)) map.set(title, []); map.get(title).push(bpm); } };
+    for (const [k, v] of Object.entries(info || {})) {
+      if (Array.isArray(v)) { for (const x of v) add(k, x && x.main); continue; }
+      add(k.split('|')[0], typeof v === 'number' ? v : v && v.main);
+    }
+    return map;
+  }
+  // 族かどうか（true：族、false：非族、null：BPM が分からない・同名の曲で分かれる）
+  function zokuOf(map, name) {
+    const list = map.get(name);
+    if (!list || !list.length) return { bpm: null, zoku: null };
+    const kinds = new Set(list.map(isZokuBpm));
+    if (kinds.size > 1) return { bpm: null, zoku: null };
+    return { bpm: list.length === 1 ? list[0] : null, zoku: [...kinds][0] };
+  }
   function rareOf(st) {
     if (!st || st.star6Count === null || st.star6Count === undefined || st.maxCount === null || st.maxCount === undefined) return null;
     const people = st.star6Count + st.maxCount;
@@ -80,14 +108,16 @@
   }
 
   // ☆×10 の整数（例：6.4 → 64）から単曲レート値を出す。rareAdd：希少ボーナス（☆6以上・☆6まで以上のレートだけ）
-  function rateOf(c, tenths, cap, rareAdd = 0) {
+  //   nzAdd：非族ボーナス（☆1以上・すべてのレート。α版の検証中）
+  function rateOf(c, tenths, cap, rareAdd = 0, nzAdd = 0) {
     if (tenths < 10) return 0; // ☆1未満は0
     const t = Math.min(tenths, cap * 10);
     const whole = Math.floor(t / 10);
     const frac = (t % 10) / 10;
     return (c * c * whole + c * c * frac * FRACTION_WEIGHT) / RATE_DIVISOR
       + (t >= cap * 10 ? MAX_BONUS : 0) // ☆が上限に達したら +0.1
-      + (cap >= 6 && tenths >= 60 ? rareAdd : 0); // 希少ボーナス
+      + (RARE_ENABLED && cap >= 6 && tenths >= 60 ? rareAdd : 0) // 希少ボーナス（α版の検証中は使わない）
+      + nzAdd; // 非族ボーナス（☆1以上。α版の検証中）
   }
 
   // 選んだ譜面の全国ランキング集計を探す（レベルごとの JSON を一度だけ読む）
@@ -183,6 +213,10 @@
       el('span', 'chip const', s.c.toFixed(1))
     );
     if (withLevel) chips.appendChild(el('span', 'chip lv', `Lv${s.level}`));
+    // α版の検証：BPM と族・非族
+    if (s.zoku === false) chips.appendChild(el('span', 'chip rare', s.bpm ? `非族 BPM${s.bpm}` : '非族'));
+    else if (s.zoku === true) chips.appendChild(el('span', 'chip lv', s.bpm ? `族 BPM${s.bpm}` : '族'));
+    else chips.appendChild(el('span', 'chip lv', 'BPM 不明'));
     return chips;
   }
 
@@ -246,10 +280,11 @@
         starTenths = Math.max(0, Math.min(70, Math.floor(v * 10 + 1e-9))); // 小数第2位以下は切り捨て
         range.value = String(starTenths);
       }
-      const rareAdd = s.rare ? s.rare.add : 0;
+      const rareAdd = RARE_ENABLED && s.rare ? s.rare.add : 0;
+      const nzOf = (t) => (t >= 10 && s.zoku === false ? nonZokuBonus : 0); // 非族ボーナス（☆1以上）
       results.replaceChildren(...MODES.map((m, i) => {
         const card = el('div', 'res' + (i === 0 ? ' main' : ''));
-        const v = rateOf(s.c, starTenths, m.cap, rareAdd);
+        const v = rateOf(s.c, starTenths, m.cap, rareAdd, nzOf(starTenths));
         const val = tnum(el('div', 'res-value', v.toFixed(3)));
         paintRank(val, v, m.shift); // ランクの色で表示（レートの種類ごとの区切り）
         card.append(el('div', 'res-label', m.label), val);
@@ -264,37 +299,43 @@
         const tr = body.insertRow();
         if (t === starTenths) tr.className = 'on';
         tr.insertCell().textContent = `☆${(t / 10).toFixed(1)}`;
-        MODES.forEach((m) => { const td = tr.insertCell(); td.textContent = rateOf(s.c, t, m.cap, rareAdd).toFixed(3); tnum(td); });
+        MODES.forEach((m) => { const td = tr.insertCell(); td.textContent = rateOf(s.c, t, m.cap, rareAdd, nzOf(t)).toFixed(3); tnum(td); });
       });
     }
     input.addEventListener('input', () => update(false));
     range.addEventListener('input', () => update(true));
 
-    // 希少ボーナスの案内（集計データを読み込んでから表示を更新する）
+    // 【α版の検証】非族ボーナスの案内と、値の切り替え
     const rareNote = el('div', 'rare-note');
-    const showRare = () => {
-      if (s.rare === undefined) { rareNote.textContent = '希少ボーナスを確認中…'; return; }
-      if (s.rare === null) { rareNote.textContent = 'この譜面の全国ランキング集計がないため、希少ボーナスは計算に含めていません。'; return; }
-      if (!s.rare.add) {
-        rareNote.textContent = `希少ボーナスの対象外です（全国ランキング上位100人のうち☆6以上 ${s.rare.people}人）。`;
-        return;
+    const showNz = () => {
+      const sel = el('select');
+      sel.setAttribute('aria-label', '非族ボーナスの値');
+      for (const v of NONZOKU_CHOICES) {
+        const o = el('option', '', v === 0 ? 'なし（0）' : `+${v.toFixed(2)}`);
+        o.value = String(v);
+        if (v === nonZokuBonus) o.selected = true;
+        sel.appendChild(o);
       }
-      rareNote.replaceChildren(
-        el('span', 'chip rare', `希少 +${s.rare.add.toFixed(2)}`),
-        document.createTextNode(` 上位100人のうち☆6以上が ${s.rare.people}人の譜面です。☆6以上なら「☆7まで」「☆6まで」に +${s.rare.add.toFixed(2)} されます（下の値に含めています）。`));
+      sel.onchange = () => {
+        nonZokuBonus = Number(sel.value);
+        try { localStorage.setItem(NONZOKU_KEY, String(nonZokuBonus)); } catch {}
+        showNz(); update(false);
+      };
+      const text = s.zoku === false
+        ? `BPM ${s.bpm ?? '？'} は 3600 の約数でない（非族）ので、☆1以上で3種類すべてのレートに +${nonZokuBonus.toFixed(2)} されます（下の値に含めています）。`
+        : s.zoku === true
+          ? `BPM ${s.bpm ?? '？'} は 3600 の約数（族）なので、非族ボーナスは付きません。`
+          : 'この曲の BPM が分からないため、非族ボーナスは付きません。';
+      const lab = el('label', '', '検証用：非族ボーナスの値 ');
+      lab.appendChild(sel);
+      rareNote.replaceChildren(lab, el('div', '', text));
     };
 
     box.append(head, row,
       el('div', 'hint', '☆は 0.0〜7.0 を小数第1位まで入力できます（スライダーでも変えられます）。'),
       rareNote, results, quick);
-    showRare();
+    showNz();
     update(false);
-    if (s.rare === undefined) {
-      findStats(s).then((st) => {
-        s.rare = rareOf(st);
-        if (selected === s) { showRare(); update(false); }
-      });
-    }
   }
 
   // ===== 一覧 =====
@@ -392,9 +433,10 @@
 
   // ===== 読み込み =====
   async function load() {
-    const [consts, jmap, overrides] = await Promise.all([
-      fetchJson(CONST_URL), fetchJson(JACKETS_URL), fetchJson(OVERRIDES_URL),
+    const [consts, jmap, overrides, info] = await Promise.all([
+      fetchJson(CONST_URL), fetchJson(JACKETS_URL), fetchJson(OVERRIDES_URL), fetchJson(SONG_INFO_URL),
     ]);
+    const bpmMap = readSongInfo(info);
     if (!consts) {
       $('status').textContent = '譜面定数表を読み込めませんでした。';
       $('status').classList.add('error');
@@ -410,7 +452,7 @@
         const max = maxStr ? Number(maxStr) : null;
         const level = levelOfConst(c);
         const song = resolveSong(jackets, overrides, name, kind, diffOrder(diff), level, max);
-        return { name, kind, diff, c, level, max, img: song?.img ?? null, genre: song?.genre ?? null };
+        return { name, kind, diff, c, level, max, img: song?.img ?? null, genre: song?.genre ?? null, ...zokuOf(bpmMap, name) };
       })
       .filter(Boolean)
       // 並び順：定数の高い順 → 曲名順
