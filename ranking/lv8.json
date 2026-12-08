@@ -1,6 +1,6 @@
 [
  {
-  "date": "2026/11/25 22:50:19",
+  "date": "2026/12/8 20:59:16",
   "name": "なだめスかし Negotiation（TVsize）",
   "kind": "DX",
   "diff": "EXPERT",
@@ -12,14 +12,14 @@
   "row50": 933,
   "rank50": 44,
   "row100": 931,
-  "rank100": 97,
-  "avgPct": 99.721,
+  "rank100": 98,
+  "avgPct": 99.723,
   "avgStar": 6.7,
   "maxCount": 8,
   "star6Count": 92
  },
  {
-  "date": "2026/11/25 22:50:28",
+  "date": "2026/12/8 20:59:26",
   "name": "ハム太郎とっとこうた",
   "kind": "DX",
   "diff": "EXPERT",
@@ -38,7 +38,7 @@
   "star6Count": 56
  },
  {
-  "date": "2026/11/25 22:50:30",
+  "date": "2026/12/8 20:59:28",
   "name": "酔いどれ知らず",
   "kind": "DX",
   "diff": "EXPERT",
@@ -57,7 +57,7 @@
   "star6Count": 18
  },
  {
-  "date": "2026/11/25 22:50:22",
+  "date": "2026/12/8 20:59:19",
   "name": "回る空うさぎ",
   "kind": "DX",
   "diff": "EXPERT",
@@ -70,13 +70,13 @@
   "rank50": 46,
   "row100": 878,
   "rank100": 83,
-  "avgPct": 98.694,
+  "avgPct": 98.697,
   "avgStar": 5.8,
   "maxCount": 1,
-  "star6Count": 20
+  "star6Count": 21
  },
  {
-  "date": "2026/11/25 22:50:25",
+  "date": "2026/12/8 20:59:23",
   "name": "電話革命ナイセン",
   "kind": "DX",
   "diff": "EXPERT",
@@ -88,14 +88,14 @@
   "row50": 1095,
   "rank50": 45,
   "row100": 1092,
-  "rank100": 79,
-  "avgPct": 98.692,
+  "rank100": 80,
+  "avgPct": 98.694,
   "avgStar": 5.8,
   "maxCount": 0,
   "star6Count": 16
  },
  {
-  "date": "2026/11/25 22:50:27",
+  "date": "2026/12/8 20:59:24",
   "name": "踊",
   "kind": "DX",
   "diff": "EXPERT",
@@ -105,16 +105,16 @@
   "count": 100,
   "top1": 1434,
   "row50": 1417,
-  "rank50": 46,
+  "rank50": 47,
   "row100": 1412,
-  "rank100": 89,
-  "avgPct": 98.658,
+  "rank100": 90,
+  "avgPct": 98.665,
   "avgStar": 5.8,
   "maxCount": 0,
   "star6Count": 16
  },
  {
-  "date": "2026/11/25 22:50:20",
+  "date": "2026/12/8 20:59:18",
   "name": "約束",
   "kind": "DX",
   "diff": "EXPERT",
@@ -124,16 +124,16 @@
   "count": 100,
   "top1": 873,
   "row50": 863,
-  "rank50": 36,
+  "rank50": 37,
   "row100": 860,
-  "rank100": 92,
-  "avgPct": 98.532,
+  "rank100": 93,
+  "avgPct": 98.539,
   "avgStar": 5.7,
   "maxCount": 0,
   "star6Count": 6
  },
  {
-  "date": "2026/11/25 22:50:23",
+  "date": "2026/12/8 20:59:21",
   "name": "いーあるふぁんくらぶ",
   "kind": "DX",
   "diff": "EXPERT",
@@ -152,7 +152,7 @@
   "star6Count": 10
  },
  {
-  "date": "2026/11/25 22:50:31",
+  "date": "2026/12/8 20:59:29",
   "name": "独りんぼエンヴィー",
   "kind": "DX",
   "diff": "EXPERT",
@@ -162,16 +162,16 @@
   "count": 100,
   "top1": 1129,
   "row50": 1119,
-  "rank50": 42,
+  "rank50": 43,
   "row100": 1115,
-  "rank100": 93,
-  "avgPct": 98.471,
+  "rank100": 94,
+  "avgPct": 98.481,
   "avgStar": 5.7,
   "maxCount": 0,
-  "star6Count": 7
+  "star6Count": 8
  },
  {
-  "date": "2026/11/25 22:50:35",
+  "date": "2026/12/8 20:59:33",
   "name": "Sweetiex2",
   "kind": "ST",
   "diff": "EXPERT",
@@ -190,7 +190,7 @@
   "star6Count": 4
  },
  {
-  "date": "2026/11/25 22:50:33",
+  "date": "2026/12/8 20:59:31",
   "name": "絶え間なく藍色",
   "kind": "DX",
   "diff": "EXPERT",

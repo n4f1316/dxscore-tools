@@ -1,6 +1,6 @@
 [
  {
-  "date": "2026/11/25 22:50:04",
+  "date": "2026/12/8 20:59:01",
   "name": "on the rocks",
   "kind": "DX",
   "diff": "EXPERT",
@@ -13,13 +13,13 @@
   "rank50": 40,
   "row100": 1246,
   "rank100": 97,
-  "avgPct": 99.288,
+  "avgPct": 99.291,
   "avgStar": 6.2,
   "maxCount": 0,
-  "star6Count": 83
+  "star6Count": 84
  },
  {
-  "date": "2026/11/25 22:49:57",
+  "date": "2026/12/8 20:58:55",
   "name": "キャットラビング",
   "kind": "DX",
   "diff": "EXPERT",
@@ -38,7 +38,7 @@
   "star6Count": 54
  },
  {
-  "date": "2026/11/25 22:50:12",
+  "date": "2026/12/8 20:59:10",
   "name": "今、誰が為のかがり火へ",
   "kind": "DX",
   "diff": "EXPERT",
@@ -50,14 +50,14 @@
   "row50": 1199,
   "rank50": 44,
   "row100": 1196,
-  "rank100": 94,
-  "avgPct": 98.987,
+  "rank100": 95,
+  "avgPct": 98.988,
   "avgStar": 5.9,
   "maxCount": 0,
   "star6Count": 43
  },
  {
-  "date": "2026/11/25 22:49:37",
+  "date": "2026/12/8 20:58:34",
   "name": "Virtual to LIVE",
   "kind": "DX",
   "diff": "EXPERT",
@@ -76,7 +76,7 @@
   "star6Count": 31
  },
  {
-  "date": "2026/11/25 22:49:53",
+  "date": "2026/12/8 20:58:50",
   "name": "ネガティブ進化論",
   "kind": "DX",
   "diff": "EXPERT",
@@ -95,7 +95,7 @@
   "star6Count": 33
  },
  {
-  "date": "2026/11/25 22:50:15",
+  "date": "2026/12/8 20:59:13",
   "name": "SHOW TIME",
   "kind": "ST",
   "diff": "EXPERT",
@@ -114,7 +114,7 @@
   "star6Count": 35
  },
  {
-  "date": "2026/11/25 22:49:40",
+  "date": "2026/12/8 20:58:37",
   "name": "セカイはまだ始まってすらいない",
   "kind": "DX",
   "diff": "EXPERT",
@@ -133,7 +133,7 @@
   "star6Count": 38
  },
  {
-  "date": "2026/11/25 22:49:35",
+  "date": "2026/12/8 20:58:32",
   "name": "はんぶんこ",
   "kind": "DX",
   "diff": "EXPERT",
@@ -152,7 +152,7 @@
   "star6Count": 35
  },
  {
-  "date": "2026/11/25 22:50:02",
+  "date": "2026/12/8 20:59:00",
   "name": "quiet room",
   "kind": "DX",
   "diff": "EXPERT",
@@ -171,7 +171,26 @@
   "star6Count": 27
  },
  {
-  "date": "2026/11/25 22:50:01",
+  "date": "2026/12/8 20:59:03",
+  "name": "とりあえずアナタがいなくなるまえに",
+  "kind": "DX",
+  "diff": "EXPERT",
+  "level": "8+",
+  "const": 8.8,
+  "max": 1017,
+  "count": 100,
+  "top1": 1016,
+  "row50": 1004,
+  "rank50": 41,
+  "row100": 1001,
+  "rank100": 97,
+  "avgPct": 98.801,
+  "avgStar": 5.9,
+  "maxCount": 0,
+  "star6Count": 27
+ },
+ {
+  "date": "2026/12/8 20:58:58",
   "name": "花となれ",
   "kind": "DX",
   "diff": "EXPERT",
@@ -190,26 +209,7 @@
   "star6Count": 23
  },
  {
-  "date": "2026/11/25 22:50:06",
-  "name": "とりあえずアナタがいなくなるまえに",
-  "kind": "DX",
-  "diff": "EXPERT",
-  "level": "8+",
-  "const": 8.8,
-  "max": 1017,
-  "count": 100,
-  "top1": 1016,
-  "row50": 1004,
-  "rank50": 40,
-  "row100": 1001,
-  "rank100": 97,
-  "avgPct": 98.8,
-  "avgStar": 5.9,
-  "maxCount": 0,
-  "star6Count": 27
- },
- {
-  "date": "2026/11/25 22:49:49",
+  "date": "2026/12/8 20:58:47",
   "name": "おジャ魔女カーニバル!!",
   "kind": "DX",
   "diff": "EXPERT",
@@ -228,7 +228,7 @@
   "star6Count": 27
  },
  {
-  "date": "2026/11/25 22:49:51",
+  "date": "2026/12/8 20:58:49",
   "name": "ウマイネームイズうまみちゃん",
   "kind": "DX",
   "diff": "EXPERT",
@@ -238,16 +238,16 @@
   "count": 100,
   "top1": 1080,
   "row50": 1069,
-  "rank50": 42,
-  "row100": 1065,
-  "rank100": 99,
-  "avgPct": 98.747,
+  "rank50": 44,
+  "row100": 1066,
+  "rank100": 90,
+  "avgPct": 98.766,
   "avgStar": 5.8,
   "maxCount": 0,
-  "star6Count": 17
+  "star6Count": 18
  },
  {
-  "date": "2026/11/25 22:50:07",
+  "date": "2026/12/8 20:59:05",
   "name": "メルト",
   "kind": "DX",
   "diff": "EXPERT",
@@ -257,16 +257,16 @@
   "count": 100,
   "top1": 1486,
   "row50": 1471,
-  "rank50": 49,
+  "rank50": 50,
   "row100": 1465,
-  "rank100": 97,
-  "avgPct": 98.734,
+  "rank100": 99,
+  "avgPct": 98.739,
   "avgStar": 5.8,
   "maxCount": 0,
   "star6Count": 17
  },
  {
-  "date": "2026/11/25 22:49:45",
+  "date": "2026/12/8 20:58:42",
   "name": "幽霊東京",
   "kind": "DX",
   "diff": "EXPERT",
@@ -285,7 +285,7 @@
   "star6Count": 18
  },
  {
-  "date": "2026/11/25 22:50:14",
+  "date": "2026/12/8 20:59:11",
   "name": "ネコ日和。",
   "kind": "ST",
   "diff": "EXPERT",
@@ -304,7 +304,26 @@
   "star6Count": 16
  },
  {
-  "date": "2026/11/25 22:49:59",
+  "date": "2026/12/8 20:59:06",
+  "name": "メグメグ☆ファイアーエンドレスナイト",
+  "kind": "ST",
+  "diff": "EXPERT",
+  "level": "8+",
+  "const": 8.8,
+  "max": 864,
+  "count": 100,
+  "top1": 859,
+  "row50": 852,
+  "rank50": 40,
+  "row100": 849,
+  "rank100": 89,
+  "avgPct": 98.631,
+  "avgStar": 5.8,
+  "maxCount": 0,
+  "star6Count": 6
+ },
+ {
+  "date": "2026/12/8 20:58:57",
   "name": "ロウワー",
   "kind": "DX",
   "diff": "EXPERT",
@@ -323,26 +342,7 @@
   "star6Count": 16
  },
  {
-  "date": "2026/11/25 22:50:09",
-  "name": "メグメグ☆ファイアーエンドレスナイト",
-  "kind": "ST",
-  "diff": "EXPERT",
-  "level": "8+",
-  "const": 8.8,
-  "max": 864,
-  "count": 100,
-  "top1": 859,
-  "row50": 852,
-  "rank50": 39,
-  "row100": 849,
-  "rank100": 88,
-  "avgPct": 98.625,
-  "avgStar": 5.8,
-  "maxCount": 0,
-  "star6Count": 6
- },
- {
-  "date": "2026/11/25 22:49:30",
+  "date": "2026/12/8 20:58:27",
   "name": "いーあるふぁんくらぶ",
   "kind": "ST",
   "diff": "EXPERT",
@@ -361,7 +361,7 @@
   "star6Count": 12
  },
  {
-  "date": "2026/11/25 22:49:46",
+  "date": "2026/12/8 20:58:44",
   "name": "明星ギャラクティカ",
   "kind": "DX",
   "diff": "EXPERT",
@@ -380,7 +380,7 @@
   "star6Count": 9
  },
  {
-  "date": "2026/11/25 22:49:41",
+  "date": "2026/12/8 20:58:39",
   "name": "神っぽいな",
   "kind": "DX",
   "diff": "EXPERT",
@@ -399,7 +399,7 @@
   "star6Count": 7
  },
  {
-  "date": "2026/11/25 22:49:56",
+  "date": "2026/12/8 20:58:53",
   "name": "再会",
   "kind": "DX",
   "diff": "EXPERT",
@@ -418,7 +418,7 @@
   "star6Count": 8
  },
  {
-  "date": "2026/11/25 22:49:38",
+  "date": "2026/12/8 20:58:35",
   "name": "Blank Paper (Prod. TEMPLIME)",
   "kind": "DX",
   "diff": "EXPERT",
@@ -430,14 +430,14 @@
   "row50": 1136,
   "rank50": 44,
   "row100": 1133,
-  "rank100": 85,
+  "rank100": 86,
   "avgPct": 98.423,
   "avgStar": 5.7,
   "maxCount": 0,
   "star6Count": 6
  },
  {
-  "date": "2026/11/25 22:49:54",
+  "date": "2026/12/8 20:58:52",
   "name": "乙女解剖",
   "kind": "DX",
   "diff": "EXPERT",
@@ -449,14 +449,14 @@
   "row50": 1145,
   "rank50": 42,
   "row100": 1141,
-  "rank100": 94,
-  "avgPct": 98.419,
+  "rank100": 95,
+  "avgPct": 98.42,
   "avgStar": 5.7,
   "maxCount": 0,
   "star6Count": 5
  },
  {
-  "date": "2026/11/25 22:49:32",
+  "date": "2026/12/8 20:58:29",
   "name": "コトバ・カラフル",
   "kind": "ST",
   "diff": "EXPERT",
@@ -475,7 +475,7 @@
   "star6Count": 10
  },
  {
-  "date": "2026/11/25 22:50:10",
+  "date": "2026/12/8 20:59:08",
   "name": "シアワセうさぎ",
   "kind": "ST",
   "diff": "EXPERT",
@@ -494,7 +494,7 @@
   "star6Count": 8
  },
  {
-  "date": "2026/11/25 22:49:48",
+  "date": "2026/12/8 20:58:45",
   "name": "マリアをはげませ",
   "kind": "ST",
   "diff": "EXPERT",
@@ -506,14 +506,14 @@
   "row50": 975,
   "rank50": 50,
   "row100": 971,
-  "rank100": 97,
-  "avgPct": 98.285,
+  "rank100": 98,
+  "avgPct": 98.286,
   "avgStar": 5.6,
   "maxCount": 0,
   "star6Count": 5
  },
  {
-  "date": "2026/11/25 22:49:43",
+  "date": "2026/12/8 20:58:40",
   "name": "メルティランドナイトメア",
   "kind": "DX",
   "diff": "EXPERT",
@@ -525,14 +525,14 @@
   "row50": 1228,
   "rank50": 45,
   "row100": 1223,
-  "rank100": 92,
-  "avgPct": 98.223,
+  "rank100": 93,
+  "avgPct": 98.225,
   "avgStar": 5.6,
   "maxCount": 0,
   "star6Count": 5
  },
  {
-  "date": "2026/11/25 22:50:17",
+  "date": "2026/12/8 20:59:14",
   "name": "Sun Dance",
   "kind": "ST",
   "diff": "EXPERT",
@@ -542,16 +542,16 @@
   "count": 100,
   "top1": 671,
   "row50": 660,
-  "rank50": 45,
+  "rank50": 46,
   "row100": 658,
-  "rank100": 82,
-  "avgPct": 97.978,
+  "rank100": 83,
+  "avgPct": 97.985,
   "avgStar": 5.4,
   "maxCount": 0,
   "star6Count": 3
  },
  {
-  "date": "2026/11/25 22:49:33",
+  "date": "2026/12/8 20:58:31",
   "name": "だから僕は音楽を辞めた",
   "kind": "DX",
   "diff": "EXPERT",
@@ -560,11 +560,11 @@
   "max": 1005,
   "count": 100,
   "top1": 998,
-  "row50": 983,
-  "rank50": 50,
+  "row50": 984,
+  "rank50": 46,
   "row100": 978,
-  "rank100": 99,
-  "avgPct": 97.933,
+  "rank100": 100,
+  "avgPct": 97.94,
   "avgStar": 5.4,
   "maxCount": 0,
   "star6Count": 4
