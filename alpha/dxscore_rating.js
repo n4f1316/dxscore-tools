@@ -1724,7 +1724,7 @@
     ctx.textAlign = 'right';
     ctx.fillText(T('作成日時 {0}/{1}/{2} {3}:{4}', d.getFullYear(), p2(d.getMonth() + 1), p2(d.getDate()), p2(d.getHours()), p2(d.getMinutes())),
       W - pad, fy);
-    ctx.fillText(COPYRIGHT, W - pad, fy + 32);
+    // 作者の著作権表記は画像には入れない（結果画面の下の注記には残す）
 
     return canvas;
   }
