@@ -63,6 +63,7 @@
   .out { margin-top: 14px; border: 1px solid var(--line); padding: 10px 12px; }
   .out textarea { width: 100%; height: 160px; font: 12px/1.4 ui-monospace, Consolas, monospace; margin-top: 6px; }
   .empty { color: var(--sub); font-size: 13px; margin: 6px 0; }
+  .collected { margin-top: 10px; padding: 8px 12px; border: 2px solid var(--accent); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 700; }
   .search { width: 100%; margin-top: 10px; padding: 8px 12px; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--panel); padding: 0 4px; }
 </style>
@@ -84,7 +85,12 @@
   </details>
   <div class="row-btns">
     <button class="primary" id="loadBtn">読み込む</button>
-    <span class="status" id="status">「読み込む」を押してください。</span>
+    <label class="note" style="margin:0">または、収集した定数表のファイルから：<input type="file" id="collectedFile" accept=".json,application/json"></label>
+  </div>
+  <p class="status" id="status">「読み込む」を押してください。定数収集スクリプトの「OTOGE DB と比べて直す」から開いたときは、自動で読み込みます。</p>
+  <div class="collected" id="collectedBox" hidden>
+    <span id="collectedText"></span>
+    <button class="small" id="collectedOff">収集したデータを使うのをやめる</button>
   </div>
 
   <div id="main" hidden>
@@ -101,6 +107,14 @@
     <!-- 要確認 -->
     <section id="tab-check">
       <p class="note">入力欄に打ち込んで Enter（または欄の外を押す）で反映します。定数は 0〜15.9 の数字、BPM はメインの BPM を <code>180</code> のように数字で書きます。空にすると変更を取り消し、定数の欄に <code>x</code> と書くとその譜面を表から消します。</p>
+      <div id="collectedChecks" hidden>
+        <h2>前の表と値が違う譜面（今回収集した値と、公開中の表）</h2>
+        <p class="note">今回収集した値を使います。前の表で手で直していた値などを残したいときは「前の表の値にする」を押してください。</p>
+        <div id="chkPrevDiffer"></div>
+        <h2>前の表から引き継いだ譜面のうち、OTOGE DB にない譜面</h2>
+        <p class="note">今回の収集に入っていない譜面（Lv6 以下など）は、前の表の値を引き継ぎます（OTOGE DB より優先）。ここに出るのは、そのうち OTOGE DB にもない譜面です（手で追加した新曲の定数や、今回の収集で定数が決まらなかった譜面など）。消したいときは <code>x</code> と打ち込んでください。</p>
+        <div id="chkCarried"></div>
+      </div>
       <h2>値が違う譜面（2fRATE の表と OTOGE DB）</h2>
       <div id="chkDiffer"></div>
       <h2>BPM が違う曲（2fRATE の BPM の表と OTOGE DB）</h2>
@@ -167,6 +181,9 @@
   // このブラウザで打ち込んで、まだファイルに入っていない変更（定数は null＝その譜面を消す）
   let edits = { consts: {}, bpm: {} };
   let R = null; // 計算結果
+  // 定数収集スクリプトから受け取ったデータ（{ consts, fileName, version }）。あるときはこれを今の表として使い、
+  // 公開中の表（prevTable）と比べる
+  let collected = null, prevTable = null;
 
   // ---- 保存（このブラウザ） ----
   function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(edits)); } catch {} }
@@ -184,6 +201,7 @@
   }
   // まだファイルに入っていない変更だけ残す（アップロード後に開き直すと、入った分は消える）
   function pruneEdits() {
+    if (collected) return; // 収集したデータを使っているときは、まだファイルに入っていないので消さない
     for (const [k, v] of Object.entries(edits.consts)) {
       if (v === null ? !(k in base) : base[k] === v) delete edits.consts[k];
     }
@@ -237,19 +255,34 @@
       if (max != null && typeof t[`${k}|${max}`] === 'number') return t[`${k}|${max}`];
       return typeof t[k] === 'number' ? t[k] : undefined;
     };
+    // 収集したデータを使うとき：公開中の表（前の表）と比べ、収集にも OTOGE DB にもない譜面は前の表から引き継ぐ
+    let cur = base;
+    const prevDiffer = [], carried = [];
+    if (collected && prevTable) {
+      cur = { ...base };
+      for (const [k, v] of Object.entries(prevTable)) {
+        if (typeof v !== 'number') continue;
+        if (k in base) { if (Math.abs(base[k] - v) > 1e-9) prevDiffer.push({ key: k, now: base[k], prev: v }); continue; }
+        const [title, kind, diff, mx] = k.split('|');
+        if (lookup(base, title, kind, diff, mx ? Number(mx) : null) !== undefined) continue;  // 同名の曲の別のキーで収集済み
+        // 前の表の値を引き継ぐ（OTOGE DB より優先。OTOGE DB と違えば「値が違う譜面」に出る）
+        cur[k] = v;
+        if (lookup(otoge, title, kind, diff, mx ? Number(mx) : null) === undefined) carried.push({ key: k, prev: v });
+      }
+    }
     const differ = [], baseOnly = [];
     let same = 0;
-    for (const [key, v] of Object.entries(base)) {
+    for (const [key, v] of Object.entries(cur)) {
       const [title, kind, diff, mx] = key.split('|');
       const o = lookup(otoge, title, kind, diff, mx ? Number(mx) : null);
       if (o === undefined) baseOnly.push({ key, base: v });
       else if (Math.abs(o - v) < 1e-9) same++;
       else differ.push({ key, base: v, otoge: o });
     }
-    const filled = { ...base };
+    const filled = { ...cur };
     const added = [];
     for (const x of charts) {
-      if (!x.key || x.c == null || lookup(base, x.title, x.kind, x.diff, x.max) !== undefined || x.key in filled) continue;
+      if (!x.key || x.c == null || lookup(cur, x.title, x.kind, x.diff, x.max) !== undefined || x.key in filled) continue;
       filled[x.key] = x.c;
       added.push({ key: x.key, c: x.c, level: x.level });
     }
@@ -284,7 +317,7 @@
     const info = Object.fromEntries(Object.entries(bpmFinal).filter(([, v]) => typeof v === 'number'));
     // OTOGE DB の値に直す変更を入れた譜面は「値が違う」から除く
     const differOpen = differ.filter((x) => edits.consts[x.key] !== x.otoge);
-    R = { charts, otoge, same, differ: differOpen, baseOnly, added, filled, info, bpmOtoge, bpmFinal, bpmMissing, bpmNoOtoge, bpmDiffer, badEdits };
+    R = { prevDiffer: prevDiffer.filter((x) => edits.consts[x.key] !== x.prev), carried, cur, charts, otoge, same, differ: differOpen, baseOnly, added, filled, info, bpmOtoge, bpmFinal, bpmMissing, bpmNoOtoge, bpmDiffer, badEdits };
   }
 
   // ---- 入力欄 ----
@@ -342,6 +375,7 @@
   function renderSummary() {
     const box = $('sum'); box.textContent = '';
     const items = [
+      ...(collected ? [['前の表と値が違う', R.prevDiffer.length, R.prevDiffer.length > 0], ['前の表から引き継ぐ', R.carried.length]] : []),
       ['一致', R.same], ['値が違う', R.differ.length, R.differ.length > 0], ['2fRATE だけ', R.baseOnly.length],
       ['OTOGE DB から足す', R.added.length], ['BPM がない', R.bpmMissing.length, R.bpmMissing.length > 0],
       ['BPM が違う', R.bpmDiffer.length, R.bpmDiffer.length > 0],
@@ -353,6 +387,24 @@
     }
   }
   function renderCheck() {
+    $('collectedChecks').hidden = !collected;
+    if (collected) {
+      $('chkPrevDiffer').replaceChildren(table(['曲名', '種別', '難易度', '今回', '前の表', 'OTOGE DB', '使う値（打ち込む）', ''], R.prevDiffer.map((x) => {
+        const k = splitKey(x.key), tr = el('tr'), td = el('td', 'in'); td.append(constInput(x.key, String(x.now)));
+        const o = R.otoge[x.key];
+        const b = el('button', 'small', '前の表の値にする');
+        b.onclick = () => { edits.consts[x.key] = x.prev; changed(); };
+        const tdb = el('td'); tdb.append(b);
+        tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff),
+          el('td', 'num', String(x.now)), el('td', 'num diffv', String(x.prev)), el('td', 'num', o == null ? '—' : String(o)), td, tdb);
+        return tr;
+      })));
+      $('chkCarried').replaceChildren(table(['曲名', '種別', '難易度', '前の表', '使う値（打ち込む）'], R.carried.map((x) => {
+        const k = splitKey(x.key), tr = el('tr'), td = el('td', 'in'); td.append(constInput(x.key, String(x.prev)));
+        tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff), el('td', 'num', String(x.prev)), td);
+        return tr;
+      })));
+    }
     $('chkDiffer').replaceChildren(table(['曲名', '種別', '難易度', '2fRATE', 'OTOGE DB', '使う値（打ち込む）', ''], R.differ.map((x) => {
       const k = splitKey(x.key), tr = el('tr');
       const td = el('td', 'in'); td.append(constInput(x.key, String(x.base)));
@@ -400,7 +452,7 @@
       if (!map.has(x.title)) map.set(x.title, []);
       map.get(x.title).push({ key: x.key, kind: x.kind, diff: x.diff, level: x.level, otoge: x.c, max: x.max });
     }
-    for (const key of Object.keys(base)) {
+    for (const key of Object.keys(R.cur)) {
       const k = splitKey(key);
       if (!k.title.toLowerCase().includes(q)) continue;
       const list = map.get(k.title) || [];
@@ -425,7 +477,7 @@
         .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'ST' ? -1 : 1) || DIFF_NAMES.indexOf(a.diff) - DIFF_NAMES.indexOf(b.diff) || (a.max || 0) - (b.max || 0))
         .map((c) => {
           const tr = el('tr');
-          const baseV = c.key && typeof base[c.key] === 'number' ? base[c.key] : null;
+          const baseV = c.key && typeof R.cur[c.key] === 'number' ? R.cur[c.key] : null;
           const used = c.key && typeof R.filled[c.key] === 'number' ? R.filled[c.key] : null;
           const td = el('td', 'in');
           if (c.key) td.append(constInput(c.key, used == null ? '' : String(used))); else td.append(el('span', 'muted', '（同名の曲で見分けられない）'));
@@ -459,7 +511,7 @@
   }
   const fileText = { consts: () => JSON.stringify(R.filled, null, 1) + '\n', info: () => JSON.stringify(R.info, null, 1) + '\n' };
   // 定数表のファイル名は「読み込むデータの場所」の定数表の名前に合わせる（バージョンが変わってファイル名が変わっても使える）
-  const fileName = { get consts() { return ($('srcBase').value.trim().split('/').pop() || 'maimai_consts.json'); }, info: 'maimai_song_info.json' };
+  const fileName = { get consts() { return collected ? collected.fileName : ($('srcBase').value.trim().split('/').pop() || 'maimai_consts.json'); }, info: 'maimai_song_info.json' };
   function renderExport() {
     const kb = (t) => `${(new Blob([t]).size / 1024).toFixed(0)} KB`;
     $('constsPath').textContent = 'consts/' + fileName.consts;
@@ -501,10 +553,15 @@
     st.className = 'status'; st.textContent = '読み込み中…';
     $('loadBtn').disabled = true;
     try {
-      const [o, b, info] = await Promise.all([getJson($('srcOtoge').value.trim()), getJson($('srcBase').value.trim()), getJson($('srcInfo').value.trim(), true)]);
+      // 収集したデータを使うときは、同じ名前の公開中の表を「前の表」にする（なければ「読み込むデータの場所」の表）
+      const prevUrl = collected ? 'consts/' + collected.fileName : $('srcBase').value.trim();
+      const [o, b0, info] = await Promise.all([getJson($('srcOtoge').value.trim()), getJson(prevUrl, !!collected), getJson($('srcInfo').value.trim(), true)]);
+      const b = b0 ?? (collected ? await getJson($('srcBase').value.trim(), true) : null);
       if (!Array.isArray(o)) throw new Error('OTOGE DB のデータの形が想定と違います');
-      if (!b || typeof b !== 'object') throw new Error('定数表の形が想定と違います');
-      songs = o; base = b; baseBpm = flattenBpm(info);
+      if (!collected && (!b || typeof b !== 'object')) throw new Error('定数表の形が想定と違います');
+      songs = o; baseBpm = flattenBpm(info);
+      if (collected) { base = collected.consts; prevTable = b && typeof b === 'object' ? b : null; }
+      else { base = b; prevTable = null; }
       const draft = loadDraft();
       edits = { consts: pick(draft?.consts), bpm: pick(draft?.bpm) };
       const before = editCount();
@@ -514,7 +571,7 @@
       $('main').hidden = false;
       renderSummary(); renderDraftNote(); renderTab();
       st.className = 'status ok';
-      st.textContent = `読み込みました（OTOGE DB ${songs.length} 曲・定数表 ${Object.keys(base).length} 件・BPM の表 ${m ? Object.keys(baseBpm).length + ' 件' : 'なし'}${before ? `・ファイルに入っていない変更 ${editCount()} 件（入った ${before - editCount()} 件は消しました）` : ''}）。`;
+      st.textContent = `読み込みました（OTOGE DB ${songs.length} 曲・${collected ? `収集した定数表 ${Object.keys(base).length} 件・前の表 ${prevTable ? Object.keys(prevTable).length + ' 件' : 'なし'}` : `定数表 ${Object.keys(base).length} 件`}・BPM の表 ${m ? Object.keys(baseBpm).length + ' 件' : 'なし'}${before ? `・ファイルに入っていない変更 ${editCount()} 件（入った ${before - editCount()} 件は消しました）` : ''}）。`;
     } catch (e) {
       st.className = 'status error';
       st.textContent = e.message || String(e);
@@ -528,6 +585,36 @@
   try { const v = localStorage.getItem(SRC_KEY); if (v) $('srcBase').value = v; } catch {}
   $('srcBase').addEventListener('change', () => { try { localStorage.setItem(SRC_KEY, $('srcBase').value.trim()); } catch {} });
   $('loadBtn').onclick = load;
+
+  // ---- 定数収集スクリプトから受け取る ----
+  const COLLECT_ORIGINS = ['https://maimaidx.jp', 'https://maimaidx-eng.com'];
+  function useCollected(consts, name, version) {
+    if (!consts || typeof consts !== 'object' || Array.isArray(consts)) throw new Error('収集した定数表の形が想定と違います');
+    const clean = {};
+    for (const [k, v] of Object.entries(consts)) if (keyOk(k) && constOk(v)) clean[k] = v;
+    if (!Object.keys(clean).length) throw new Error('収集した定数表に譜面がありません');
+    const fn = /^maimai_consts_[a-z0-9_-]+\.json$/.test(name || '') ? name : 'maimai_consts.json';
+    collected = { consts: clean, fileName: fn, version: version || '' };
+    $('collectedBox').hidden = false;
+    $('collectedText').textContent = `今回収集した定数表を使っています（${Object.keys(clean).length} 譜面${version ? `・${version}` : ''}・書き出すファイル名 ${fn}）`;
+    load();
+  }
+  window.addEventListener('message', (e) => {
+    if (!COLLECT_ORIGINS.includes(e.origin)) return;
+    const d = e.data;
+    if (!d || d.type !== '2frate-collected') return;
+    try { useCollected(d.consts, d.fileName, d.version); } catch (err) { $('status').className = 'status error'; $('status').textContent = err.message; }
+  });
+  // 収集スクリプトから開かれたときは、準備ができたことを知らせる
+  if (window.opener) { for (const o of COLLECT_ORIGINS) { try { window.opener.postMessage({ type: '2frate-tool-ready' }, o); } catch {} } }
+  $('collectedFile').addEventListener('change', async () => {
+    const f = $('collectedFile').files[0];
+    if (!f) return;
+    try { useCollected(JSON.parse(await f.text()), f.name, ''); }
+    catch (err) { $('status').className = 'status error'; $('status').textContent = '読み込めませんでした：' + err.message; }
+    $('collectedFile').value = '';
+  });
+  $('collectedOff').onclick = () => { collected = null; prevTable = null; $('collectedBox').hidden = true; load(); };
   for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => { tab = b.dataset.tab; renderTab(); };
   let qt = null;
   $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(renderSearch, 200); });
