@@ -32,6 +32,8 @@ html[data-theme="dark"] {
 html { background: var(--bg); }
 body { margin: 0; color: var(--ink); font: 14px/1.6 "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+/* 中国語のときは簡体字のフォントを使う（Noto Sans JP には簡体字だけの字がないため） */
+html:lang(zh-CN) body { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
 /* 背景のリング：右上と左下。文字のある部分は地色つきの箱（.list など）で囲むので、その後ろに見える */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: var(--rings) top right no-repeat, var(--rings2) bottom left no-repeat; }
@@ -492,6 +494,8 @@ html[data-theme="dark"] .logo { background-image: url("logo/icon-dark.svg"); }
 html[data-theme="dark"] .region-intl { color: #F0A659; }
 .region-cn { color: #C0303A; }
 html[data-theme="dark"] .region-cn { color: #FF7A85; }
+/* ランキング：中国版のタブで、記録の出どころ（連携アプリ）を明記する */
+.src-note { margin: 6px 0 10px; padding: 8px 12px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); font-size: 12px; line-height: 1.6; }
 /* ランキング：本人が選んだ国・地域（名前の後ろ） */
 .country-tag { display: inline-block; margin-left: 6px; padding: 1px 5px; background: var(--line); color: var(--ink);
   font-family: "Chakra Petch", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 1.4; vertical-align: 2px; }
