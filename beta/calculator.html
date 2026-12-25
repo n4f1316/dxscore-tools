@@ -64,6 +64,7 @@
   const CONST_URL = '../consts/maimai_consts_magical.json';  // 譜面定数表（1つ上の consts フォルダー）
   const JACKETS_URL = '../maimai_jackets.json';
   const OVERRIDES_URL = '../jacket_overrides.json';
+  const SONG_INFO_URL = '../consts/maimai_song_info.json'; // 曲ごとの BPM
   const JACKET_BASES = [
     'https://maimaidx.jp/maimai-mobile/img/Music/',
     'https://maimai.sega.jp/storage/DX_jacket/',
@@ -87,7 +88,7 @@
     { maxPeople: 10, add: 0.10 },
     { maxPeople: 20, add: 0.05 },
   ];
-  const STATS_DIR = 'ranking/'; // 全国ランキングの集計（レベルごとの JSON）
+  const STATS_DIR = '../ranking/'; // 全国ランキングの集計（レベルごとの JSON）
   function rareOf(st) {
     if (!st || st.star6Count === null || st.star6Count === undefined || st.maxCount === null || st.maxCount === undefined) return null;
     const people = st.star6Count + st.maxCount;
@@ -189,6 +190,34 @@
     return hits.length === 1 ? { img: hits[0].img, genre: hits[0].genre } : null;
   }
 
+  // ===== 楽曲の BPM =====
+  // BPM の表を「曲名 → [{ bpm, kind, masterMax }]」にする（同名の曲は複数）
+  //   今の形 {"曲名": 180, "曲名|ST|1839": 198} と、前の形 {"曲名": {main: 180, …}} のどちらも読める
+  function readSongInfo(info) {
+    const map = new Map();
+    const add = (title, bpm, kind, masterMax) => {
+      if (typeof bpm !== 'number' || !(bpm > 0)) return;
+      if (!map.has(title)) map.set(title, []);
+      map.get(title).push({ bpm, kind: kind || null, masterMax: masterMax || null });
+    };
+    for (const [k, v] of Object.entries(info || {})) {
+      if (Array.isArray(v)) { v.forEach((x) => add(k, x && x.main, x && x.kind, x && x.masterMax)); continue; }
+      const bpm = typeof v === 'number' ? v : v && v.main;
+      const p = k.split('|');
+      if (p.length === 3) add(p[0], bpm, p[1], Number(p[2])); else add(k, bpm);
+    }
+    return map;
+  }
+  // その譜面の曲の BPM（分からなければ null）。同名の別曲は、MASTER の最大値か、ジャンルで見分ける
+  function bpmOf(map, overrides, s, genre) {
+    const list = map?.get(s.name);
+    if (!list) return null;
+    if (new Set(list.map((x) => x.bpm)).size === 1) return list[0].bpm;
+    const hits = list.filter((x) => (s.diff === 'MASTER' && s.max && x.kind === s.kind && x.masterMax === s.max)
+      || (genre && overrides?.[`${s.name}|${x.kind}|MASTER|${x.masterMax}`] === genre));
+    return hits.length === 1 ? hits[0].bpm : null;
+  }
+
   function jacketEl(file) {
     if (!file) return el('div', 'jacket');
     const img = el('img', 'jacket');
@@ -213,6 +242,7 @@
       el('span', 'chip const', s.c.toFixed(1))
     );
     if (withLevel) chips.appendChild(el('span', 'chip lv', `Lv${s.level}`));
+    if (s.bpm) chips.appendChild(el('span', 'chip lv', `BPM ${s.bpm}`));
     return chips;
   }
 
@@ -422,9 +452,10 @@
 
   // ===== 読み込み =====
   async function load() {
-    const [consts, jmap, overrides] = await Promise.all([
-      fetchJson(CONST_URL), fetchJson(JACKETS_URL), fetchJson(OVERRIDES_URL),
+    const [consts, jmap, overrides, songInfo] = await Promise.all([
+      fetchJson(CONST_URL), fetchJson(JACKETS_URL), fetchJson(OVERRIDES_URL), fetchJson(SONG_INFO_URL),
     ]);
+    const songBpm = readSongInfo(songInfo); // 読めなければ空（BPM を出さないだけ）
     if (!consts) {
       $('status').textContent = T('譜面定数表を読み込めませんでした。') + (window.I18N && !['ja', 'zh'].includes(I18N.lang) ? ' ' : '') + T('（原因：{0}／{1}）', reasonOf(loadErrors[CONST_URL]), absUrl(CONST_URL));
       $('status').classList.add('error');
@@ -440,7 +471,8 @@
         const max = maxStr ? Number(maxStr) : null;
         const level = levelOfConst(c);
         const song = resolveSong(jackets, overrides, name, kind, diffOrder(diff), level, max);
-        return { name, kind, diff, c, level, max, img: song?.img ?? null, genre: song?.genre ?? null };
+        return { name, kind, diff, c, level, max, img: song?.img ?? null, genre: song?.genre ?? null,
+          bpm: bpmOf(songBpm, overrides, { name, kind, diff, max }, song?.genre) };
       })
       .filter(Boolean)
       // 並び順：定数の高い順 → 曲名順

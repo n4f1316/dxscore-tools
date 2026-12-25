@@ -114,6 +114,9 @@
         <h2>前の表から引き継いだ譜面のうち、OTOGE DB にない譜面</h2>
         <p class="note">今回の収集に入っていない譜面（Lv6 以下など）は、前の表の値を引き継ぎます（OTOGE DB より優先）。ここに出るのは、そのうち OTOGE DB にもない譜面です（手で追加した新曲の定数や、今回の収集で定数が決まらなかった譜面など）。消したいときは <code>x</code> と打ち込んでください。</p>
         <div id="chkCarried"></div>
+        <h2>削除された曲として外した譜面</h2>
+        <p class="note">OTOGE DB で削除扱いになっていて、今回の収集にも出てこなかった曲です。残したいときだけ、定数を打ち込んでください。</p>
+        <div id="chkRemoved"></div>
       </div>
       <h2>値が違う譜面（2fRATE の表と OTOGE DB）</h2>
       <div id="chkDiffer"></div>
@@ -184,6 +187,7 @@
   // 定数収集スクリプトから受け取ったデータ（{ consts, fileName, version }）。あるときはこれを今の表として使い、
   // 公開中の表（prevTable）と比べる
   let collected = null, prevTable = null;
+  let deletedTitles = new Set(); // OTOGE DB で削除扱いの曲（今回の収集にも出てこなければ、前の表から引き継がない）
 
   // ---- 保存（このブラウザ） ----
   function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(edits)); } catch {} }
@@ -257,14 +261,16 @@
     };
     // 収集したデータを使うとき：公開中の表（前の表）と比べ、収集にも OTOGE DB にもない譜面は前の表から引き継ぐ
     let cur = base;
-    const prevDiffer = [], carried = [];
+    const prevDiffer = [], carried = [], removed = [];
     if (collected && prevTable) {
+      const collectedTitles = new Set(Object.keys(base).map((k) => k.split('|')[0]));
       cur = { ...base };
       for (const [k, v] of Object.entries(prevTable)) {
         if (typeof v !== 'number') continue;
         if (k in base) { if (Math.abs(base[k] - v) > 1e-9) prevDiffer.push({ key: k, now: base[k], prev: v }); continue; }
         const [title, kind, diff, mx] = k.split('|');
         if (lookup(base, title, kind, diff, mx ? Number(mx) : null) !== undefined) continue;  // 同名の曲の別のキーで収集済み
+        if (deletedTitles.has(title) && !collectedTitles.has(title)) { removed.push({ key: k, prev: v }); continue; } // 削除された曲は引き継がない
         // 前の表の値を引き継ぐ（OTOGE DB より優先。OTOGE DB と違えば「値が違う譜面」に出る）
         cur[k] = v;
         if (lookup(otoge, title, kind, diff, mx ? Number(mx) : null) === undefined) carried.push({ key: k, prev: v });
@@ -317,7 +323,7 @@
     const info = Object.fromEntries(Object.entries(bpmFinal).filter(([, v]) => typeof v === 'number'));
     // OTOGE DB の値に直す変更を入れた譜面は「値が違う」から除く
     const differOpen = differ.filter((x) => edits.consts[x.key] !== x.otoge);
-    R = { prevDiffer: prevDiffer.filter((x) => edits.consts[x.key] !== x.prev), carried, cur, charts, otoge, same, differ: differOpen, baseOnly, added, filled, info, bpmOtoge, bpmFinal, bpmMissing, bpmNoOtoge, bpmDiffer, badEdits };
+    R = { prevDiffer: prevDiffer.filter((x) => edits.consts[x.key] !== x.prev), carried, removed, cur, charts, otoge, same, differ: differOpen, baseOnly, added, filled, info, bpmOtoge, bpmFinal, bpmMissing, bpmNoOtoge, bpmDiffer, badEdits };
   }
 
   // ---- 入力欄 ----
@@ -375,7 +381,7 @@
   function renderSummary() {
     const box = $('sum'); box.textContent = '';
     const items = [
-      ...(collected ? [['前の表と値が違う', R.prevDiffer.length, R.prevDiffer.length > 0], ['前の表から引き継ぐ', R.carried.length]] : []),
+      ...(collected ? [['前の表と値が違う', R.prevDiffer.length, R.prevDiffer.length > 0], ['前の表から引き継ぐ', R.carried.length], ['削除曲として外す', R.removed.length]] : []),
       ['一致', R.same], ['値が違う', R.differ.length, R.differ.length > 0], ['2fRATE だけ', R.baseOnly.length],
       ['OTOGE DB から足す', R.added.length], ['BPM がない', R.bpmMissing.length, R.bpmMissing.length > 0],
       ['BPM が違う', R.bpmDiffer.length, R.bpmDiffer.length > 0],
@@ -397,6 +403,11 @@
         const tdb = el('td'); tdb.append(b);
         tr.append(el('td', null, showTitle(k.title) + (k.max ? `（最大値 ${k.max}）` : '')), kindCell(k.kind), el('td', null, k.diff),
           el('td', 'num', String(x.now)), el('td', 'num diffv', String(x.prev)), el('td', 'num', o == null ? '—' : String(o)), td, tdb);
+        return tr;
+      })));
+      $('chkRemoved').replaceChildren(table(['曲名', '種別', '難易度', '前の表', '使う値（打ち込む）'], R.removed.map((x) => {
+        const k = splitKey(x.key), tr = el('tr'), td = el('td', 'in'); td.append(constInput(x.key, '外す'));
+        tr.append(el('td', null, showTitle(k.title)), kindCell(k.kind), el('td', null, k.diff), el('td', 'num', String(x.prev)), td);
         return tr;
       })));
       $('chkCarried').replaceChildren(table(['曲名', '種別', '難易度', '前の表', '使う値（打ち込む）'], R.carried.map((x) => {
@@ -555,7 +566,9 @@
     try {
       // 収集したデータを使うときは、同じ名前の公開中の表を「前の表」にする（なければ「読み込むデータの場所」の表）
       const prevUrl = collected ? 'consts/' + collected.fileName : $('srcBase').value.trim();
-      const [o, b0, info] = await Promise.all([getJson($('srcOtoge').value.trim()), getJson(prevUrl, !!collected), getJson($('srcInfo').value.trim(), true)]);
+      const [o, b0, info, deleted] = await Promise.all([getJson($('srcOtoge').value.trim()), getJson(prevUrl, !!collected), getJson($('srcInfo').value.trim(), true),
+        getJson($('srcOtoge').value.trim().replace(/music-ex\.json$/, 'music-ex-deleted.json'), true).catch(() => null)]);
+      deletedTitles = new Set([...(Array.isArray(deleted) ? deleted : []), ...(Array.isArray(o) ? o.filter((x) => x.deleted_date) : [])].map((x) => x.title));
       const b = b0 ?? (collected ? await getJson($('srcBase').value.trim(), true) : null);
       if (!Array.isArray(o)) throw new Error('OTOGE DB のデータの形が想定と違います');
       if (!collected && (!b || typeof b !== 'object')) throw new Error('定数表の形が想定と違います');

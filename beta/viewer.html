@@ -67,6 +67,7 @@
   const RESULTS_DIR = '../ranking/';                 // このページと同じ場所の ranking フォルダ
   const JACKETS_URL = '../maimai_jackets.json';      // ジャケット対応表
   const OVERRIDES_URL = '../jacket_overrides.json';  // 同名曲でレベルも同じ譜面の手動対応表
+  const SONG_INFO_URL = '../consts/maimai_song_info.json'; // 曲ごとの BPM
   // ジャケット画像の置き場所（上から順に試す）
   const JACKET_BASES = [
     'https://maimaidx.jp/maimai-mobile/img/Music/',
@@ -132,6 +133,34 @@
     const hits = v.filter((c) => c[k]?.[diffIdx] === level);
     return hits.length === 1 ? { img: hits[0].img, genre: hits[0].genre } : null;
   }
+  // ===== 楽曲の BPM =====
+  // BPM の表を「曲名 → [{ bpm, kind, masterMax }]」にする（同名の曲は複数）
+  //   今の形 {"曲名": 180, "曲名|ST|1839": 198} と、前の形 {"曲名": {main: 180, …}} のどちらも読める
+  function readSongInfo(info) {
+    const map = new Map();
+    const add = (title, bpm, kind, masterMax) => {
+      if (typeof bpm !== 'number' || !(bpm > 0)) return;
+      if (!map.has(title)) map.set(title, []);
+      map.get(title).push({ bpm, kind: kind || null, masterMax: masterMax || null });
+    };
+    for (const [k, v] of Object.entries(info || {})) {
+      if (Array.isArray(v)) { v.forEach((x) => add(k, x && x.main, x && x.kind, x && x.masterMax)); continue; }
+      const bpm = typeof v === 'number' ? v : v && v.main;
+      const p = k.split('|');
+      if (p.length === 3) add(p[0], bpm, p[1], Number(p[2])); else add(k, bpm);
+    }
+    return map;
+  }
+  // その譜面の曲の BPM（分からなければ null）。同名の別曲は、MASTER の最大値か、ジャンルで見分ける
+  function bpmOf(map, overrides, s, genre) {
+    const list = map?.get(s.name);
+    if (!list) return null;
+    if (new Set(list.map((x) => x.bpm)).size === 1) return list[0].bpm;
+    const hits = list.filter((x) => (s.diff === 'MASTER' && s.max && x.kind === s.kind && x.masterMax === s.max)
+      || (genre && overrides?.[`${s.name}|${x.kind}|MASTER|${x.masterMax}`] === genre));
+    return hits.length === 1 ? hits[0].bpm : null;
+  }
+
   // 読み込めなかったときは null を返し、原因を loadErrors に残す（画面に原因を出すため）
   const loadErrors = {};
   const fetchJson = (url) =>
@@ -190,6 +219,7 @@
   }
   let jackets = null;
   let jacketOverrides = {};
+  let songBpm = null; // BPM の表（読めなければ null のまま。BPM を出さないだけ）
   // 譜面定数の範囲（下限・上限。0.1刻み）で絞り込む
   let cMin = null;
   let cMax = null;
@@ -393,6 +423,8 @@
       el('span', `chip diff-${String(r.diff).replace(':', '').toUpperCase()}`, r.diff),
       el('span', 'chip lv', `Lv${r.level}`)
     );
+    const bpm = bpmOf(songBpm, jacketOverrides, r, song?.genre);
+    if (bpm) chips.appendChild(el('span', 'chip lv', `BPM ${bpm}`));
     head.append(nm, chips);
     box.append(x, head);
 
@@ -638,6 +670,8 @@
       );
       if (r.const !== null && r.const !== undefined) chips.appendChild(el('span', 'chip const', Number(r.const).toFixed(1)));
       chips.appendChild(el('span', 'chip lv', `Lv${r.level}`));
+      const bpm = bpmOf(songBpm, jacketOverrides, r, song?.genre);
+      if (bpm) chips.appendChild(el('span', 'chip lv', `BPM ${bpm}`));
       const rare = rareOf(r);
       if (rare) chips.appendChild(el('span', 'chip rare', T('希少 +{0}（☆6以上 {1}人）', rare.add.toFixed(2), rare.people)));
       main.appendChild(chips);
@@ -687,12 +721,14 @@
   async function load() {
     const labels = [];
     for (let n = LEVEL_MAX; n >= LEVEL_MIN; n--) labels.push(levelLabel(n));
-    const [lists, hists, jmap, overrides] = await Promise.all([
+    const [lists, hists, jmap, overrides, songInfo] = await Promise.all([
       Promise.all(labels.map((lb) => fetchJson(RESULTS_DIR + fileOfLevel(lb)))),
       Promise.all(labels.map((lb) => fetchJson(HISTORY_DIR + historyFileOfLevel(lb)))),
       fetchJson(JACKETS_URL),
       fetchJson(OVERRIDES_URL),
+      fetchJson(SONG_INFO_URL),
     ]);
+    songBpm = readSongInfo(songInfo);
     histories = hists.map((h, i) => expandHistory(h, labels[i])).filter((h) => h && h.snapshots.length);
     snapDates = [...new Set(histories.flatMap((h) => h.snapshots.map((x) => x.date)))].sort().reverse();
     jacketOverrides = overrides ?? {};

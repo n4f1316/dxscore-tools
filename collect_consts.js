@@ -2,7 +2,8 @@
   'use strict';
 
   // ============================================================
-  //  譜面定数収集スクリプト
+  //  譜面定数・BPM・ジャケット対応表の収集スクリプト
+  //  （ジャケット対応表は、これまで collect_jackets.js で別に作っていたもの。1回の実行で3つのファイルを作る）
   //  レベル別ページの並び順（定数の低い順 → 同じ定数内はジャンル順）を利用して、
   //  ジャンルの並びが「後戻り」した地点を定数の段の境目とみなし、定数を割り当てる。
   // ============================================================
@@ -18,6 +19,8 @@
   // OTOGE DB と比べて直す作業ページ（集めた定数表をそのまま渡す）
   const TOOL_URL = 'https://n4f1316.github.io/dxscore-tools/consts_tool.html';
   const TOOL_ORIGIN = 'https://n4f1316.github.io';
+  const DETAIL_URL = (idx) => `/maimai-mobile/record/musicDetail/?idx=${encodeURIComponent(idx)}`; // 楽曲の詳細ページ（ジャケット画像がある）
+  const DETAIL_LIMIT = 40;   // ジャケットを詳細ページから調べる曲数の上限（1回の実行あたり）
   const LEVEL_URL = (n) => `/maimai-mobile/record/musicLevel/search/?level=${n}`;
 
   const SEL = {
@@ -136,7 +139,8 @@
 
       const kind = kindMap.get(el) ?? '?';
       const key = `${name}|${kind}|${diff}`;
-      charts.push({ name, kind, diff, max, genre, key, keyMax: max ? `${key}|${max}` : null });
+      const idx = el.querySelector('input[name="idx"]')?.value ?? el.closest('form')?.querySelector('input[name="idx"]')?.value ?? null;
+      charts.push({ name, kind, diff, max, genre, key, keyMax: max ? `${key}|${max}` : null, idx });
     });
 
     return charts;
@@ -381,14 +385,16 @@
     //  5. 仕上げ：OTOGE DB・公開中の表と突き合わせて、そのまま定数表と BPM の表を作る
     //     （作業ページ consts_tool.html と同じ扱い）
     //     ・今回集めた値を使う。集めていない譜面（Lv6 以下など）は公開中の表（前の表）の値を引き継ぐ
+    //     ・削除された曲（OTOGE DB で削除扱いで、今回の収集にも1譜面も出てこない曲）は引き継がない
     //     ・どちらにもない譜面は OTOGE DB の値で足す（OTOGE DB は宴と削除日つきの曲を除く）
     //     ・BPM：OTOGE DB のメインの BPM → 公開中の BPM の表 → 打ち込んだ値 の順に上書き
+    //     ・ジャケット：OTOGE DB（公式の楽曲リストの写し）から作り、OTOGE DB にない曲は公開中の表 → 公式の詳細ページ の順に補う
     // ============================================================
     const fin = document.createElement('div');
     fin.style.cssText = `margin:4px 0 20px;padding:12px 14px;border:2px solid ${T.accent};`;
     const finHead = document.createElement('h3');
     finHead.style.cssText = 'margin:0 0 6px;';
-    finHead.textContent = '仕上げ（OTOGE DB・公開中の表と突き合わせ）';
+    finHead.textContent = '仕上げ（定数表・BPM の表・ジャケット対応表）';
     const finStatus = document.createElement('p');
     finStatus.style.cssText = `margin:0 0 8px;font-size:13px;color:${T.sub};`;
     finStatus.textContent = 'OTOGE DB と公開中の表を読み込み中…';
@@ -396,6 +402,7 @@
     fin.append(finHead, finStatus, finBody);
 
     const OTOGE_URL = 'https://raw.githubusercontent.com/zvuc/otoge-db/master/maimai/data/music-ex.json';
+    const OTOGE_DELETED_URL = 'https://raw.githubusercontent.com/zvuc/otoge-db/master/maimai/data/music-ex-deleted.json'; // 削除された曲の一覧
     const SITE = 'https://n4f1316.github.io/dxscore-tools/';
     const FIN_DIFFS = [['bas', 'BASIC'], ['adv', 'ADVANCED'], ['exp', 'EXPERT'], ['mas', 'MASTER'], ['remas', 'Re:MASTER']];
     const FIN_DIFF_NAMES = FIN_DIFFS.map(([, d]) => d);
@@ -431,6 +438,50 @@
     };
     const edits = { consts: {}, bpm: {} }; // このパネルで打ち込んだ値（定数の null はその譜面を消す）
     let songs = null, prevTable = null, baseBpm = {}, F = null;
+    let deletedTitles = new Set(); // OTOGE DB で削除扱いの曲
+    const collectedTitles = new Set(results.map((r) => r.name)); // 今回の収集に出てきた曲（＝公式サイトに今ある曲）
+    let jackets = {}, jacketNote = '', jacketMissing = [];
+
+    // ---- ジャケット対応表（collect_jackets.js と同じ形） ----
+    //   曲名 → 画像ファイル名。同じ曲名で画像が違う曲（同名の別曲）は、ジャンルと各譜面のレベルつきの候補の配列にする
+    function buildJackets(list) {
+      const LV = (song, prefix) => ['bas', 'adv', 'exp', 'mas', 'remas'].map((d) => song[`${prefix}lev_${d}`] ?? '');
+      const byTitle = new Map();
+      for (const song of list) {
+        if (!song.title || !song.image_url || song.catcode === '宴会場') continue;
+        if (!byTitle.has(song.title)) byTitle.set(song.title, []);
+        byTitle.get(song.title).push({ img: song.image_url, genre: song.catcode ?? '', st: LV(song, ''), dx: LV(song, 'dx_') });
+      }
+      const map = {};
+      for (const [title, v] of byTitle) map[title] = new Set(v.map((x) => x.img)).size === 1 ? v[0].img : v;
+      return map;
+    }
+    // 楽曲の詳細ページから、ジャケット画像のファイル名を読む（見つからなければ null）
+    async function jacketFromDetail(idx) {
+      const doc = new DOMParser().parseFromString(await fetchPage(DETAIL_URL(idx), '楽曲の詳細ページ'), 'text/html');
+      const src = doc.querySelector('img[src*="/img/Music/"]')?.getAttribute('src') ?? '';
+      return src.match(/\/img\/Music\/([^/?#]+\.(?:png|jpg|webp))/i)?.[1] ?? null;
+    }
+    async function finJackets(prevJackets) {
+      const map = buildJackets(songs);
+      const fromOtoge = Object.keys(map).length;
+      let kept = 0;
+      for (const [t, v] of Object.entries(prevJackets || {})) if (!(t in map)) { map[t] = v; kept++; }
+      // どちらにもない曲（追加されたばかりの新曲）は、公式の詳細ページを1曲ずつ見る
+      const lack = new Map();
+      for (const r of results) if (!(r.name in map) && !lack.has(r.name)) lack.set(r.name, r.idx);
+      let found = 0, tried = 0;
+      for (const [name, idx] of lack) {
+        if (!idx || tried >= DETAIL_LIMIT) continue;
+        if (tried) await sleep(WAIT_MS);
+        tried++;
+        finStatus.textContent = `新曲のジャケットを調べています…（${tried}/${Math.min(lack.size, DETAIL_LIMIT)}）`;
+        try { const img = await jacketFromDetail(idx); if (img) { map[name] = img; found++; } } catch (err) { console.warn(name, err); }
+      }
+      jackets = map;
+      jacketMissing = [...lack.keys()].filter((t) => !(t in map));
+      jacketNote = `ジャケット：OTOGE DB から ${fromOtoge} 曲・前の表から ${kept} 曲・公式の詳細ページから ${found} 曲`;
+    }
 
     function finCompute() {
       // OTOGE DB の譜面
@@ -453,12 +504,13 @@
       for (const x of charts) if (x.key && x.c != null) otoge[x.key] = x.c;
       // 今回集めた表 ＋ 前の表から引き継ぐ譜面
       const cur = { ...consts };
-      const prevDiffer = [], carried = [];
+      const prevDiffer = [], carried = [], removed = [];
       for (const [k, v] of Object.entries(prevTable || {})) {
         if (typeof v !== 'number') continue;
         if (k in consts) { if (Math.abs(consts[k] - v) > 1e-9 && edits.consts[k] !== v) prevDiffer.push({ key: k, now: consts[k], prev: v }); continue; }
         const [title, kind, diff, mx] = k.split('|');
         if (lookup(consts, title, kind, diff, mx ? Number(mx) : null) !== undefined) continue;
+        if (deletedTitles.has(title) && !collectedTitles.has(title)) { removed.push({ key: k, prev: v }); continue; } // 削除された曲は引き継がない
         cur[k] = v;
         if (lookup(otoge, title, kind, diff, mx ? Number(mx) : null) === undefined) carried.push({ key: k, prev: v });
       }
@@ -491,10 +543,14 @@
       const bpm = {};
       for (const [k, v] of Object.entries(bpmOtoge)) if (v) bpm[k] = v;
       Object.assign(bpm, baseBpm, edits.bpm);
-      const bpmMissing = Object.keys(bpmOtoge).filter((k) => !bpm[k]);
+      // 定数表にあるのに、上の OTOGE DB の一覧に出てこない曲（追加されたばかりの新曲や、削除日つきの曲）も BPM を確かめる
+      const covered = new Set([...Object.keys(bpm), ...Object.keys(bpmOtoge)].map((k) => k.split('|')[0]));
+      const extraTitles = [...new Set(Object.keys(filled).map((k) => k.split('|')[0]))].filter((t) => !covered.has(t));
+      for (const t of extraTitles) { const v = parseBpm(songs.find((x) => x.title === t && x.catcode !== '宴会場')?.bpm); if (v) bpm[t] = v; }
+      const bpmMissing = [...Object.keys(bpmOtoge), ...extraTitles].filter((k) => !bpm[k]);
       const bpmDiffer = Object.keys(baseBpm).filter((k) => bpmOtoge[k] && baseBpm[k] !== bpmOtoge[k] && edits.bpm[k] !== bpmOtoge[k])
         .map((k) => ({ key: k, base: baseBpm[k], otoge: bpmOtoge[k] }));
-      F = { filled, bpm, prevDiffer, carried, differ, added, bpmMissing, bpmDiffer };
+      F = { filled, bpm, prevDiffer, carried, removed, differ, added, bpmMissing, bpmDiffer };
     }
 
     // ---- 仕上げの表示 ----
@@ -556,17 +612,25 @@
       dlBpm.download = 'maimai_song_info.json';
       dlBpm.textContent = `BPM の表（maimai_song_info.json・${Object.keys(F.bpm).length} 曲）をダウンロード`;
       dlBpm.style.cssText = dlCss;
+      const dlJacket = document.createElement('a');
+      dlJacket.href = URL.createObjectURL(new Blob([JSON.stringify(jackets, null, 1)], { type: 'application/json' }));
+      dlJacket.download = 'maimai_jackets.json';
+      dlJacket.textContent = `ジャケット対応表（maimai_jackets.json・${Object.keys(jackets).length} 曲）をダウンロード`;
+      dlJacket.style.cssText = dlCss;
       const how = document.createElement('p');
       how.style.cssText = `margin:2px 0 6px;font-size:12px;color:${T.sub};`;
-      how.textContent = '2つともダウンロードして、GitHub の consts フォルダーに「Add file」→「Upload files」で上書きします。'
+      how.textContent = '3つともダウンロードして、GitHub に「Add file」→「Upload files」で上書きします。'
+        + '定数表と BPM の表は consts フォルダー、ジャケット対応表はリポジトリの一番上です。'
         + `下の入力欄に打ち込んだ値（${editN} 件）は、ダウンロードするファイルに入ります。定数は 0〜15.9 の数字、x でその譜面を消す、空で取り消し。BPM はメインの BPM を数字で。`;
       finBody.replaceChildren(
-        dlConsts, dlBpm, how,
+        dlConsts, dlBpm, dlJacket, how,
         section('前の表と値が違う譜面', '今回集めた値を使います。前の表で手で直していた値を残したいときは「前の表の値にする」。', ['譜面', '今回', '前の表', '打ち込む', ''],
           F.prevDiffer.map((x) => [keyLabel(x.key), String(x.now), String(x.prev), inputCell(constEditVal(x.key), String(x.now), setConst(x.key)),
             button('前の表の値にする', () => { edits.consts[x.key] = x.prev; finRender(); })])),
         section('前の表から引き継いだ譜面のうち、OTOGE DB にない譜面', '手で足した定数などです。前の表の値をそのまま使います。', ['譜面', '前の表', '打ち込む'],
           F.carried.map((x) => [keyLabel(x.key), String(x.prev), inputCell(constEditVal(x.key), String(x.prev), setConst(x.key))])),
+        section('削除された曲として外した譜面', 'OTOGE DB で削除扱いになっていて、今回の収集にも出てこなかった曲です。残したいときだけ、定数を打ち込んでください。', ['譜面', '前の表', '打ち込む'],
+          F.removed.map((x) => [keyLabel(x.key), String(x.prev), inputCell(constEditVal(x.key), '外す', setConst(x.key))])),
         section('OTOGE DB と値が違う譜面', '表の値を使います。OTOGE DB が正しいときは「OTOGE DB の値にする」。', ['譜面', '表', 'OTOGE DB', '打ち込む', ''],
           F.differ.map((x) => [keyLabel(x.key), String(x.base), String(x.otoge), inputCell(constEditVal(x.key), String(x.base), setConst(x.key)),
             button('OTOGE DB の値にする', () => { edits.consts[x.key] = x.otoge; finRender(); })])),
@@ -577,25 +641,31 @@
             button('OTOGE DB の値にする', () => { edits.bpm[x.key] = x.otoge; finRender(); })])),
         section('BPM がない曲', null, ['曲', 'BPM（打ち込む）'],
           F.bpmMissing.map((k) => [bpmLabel(k), inputCell(edits.bpm[k] != null ? String(edits.bpm[k]) : '', '例：180', setBpm(k))])),
+        section('ジャケットが見つからない曲', '画像なしで表示されます。OTOGE DB に載ったあと、次に収集したときに自動で入ります。', ['曲'],
+          jacketMissing.map((t) => [showTitle(t)])),
       );
-      finStatus.textContent = `今回集めた ${Object.keys(consts).length} 譜面・前の表 ${prevTable ? Object.keys(prevTable).length + ' 譜面' : 'なし'}・OTOGE DB から足す ${F.added.length} 譜面`;
+      finStatus.textContent = `今回集めた ${Object.keys(consts).length} 譜面・前の表 ${prevTable ? Object.keys(prevTable).length + ' 譜面' : 'なし'}・OTOGE DB から足す ${F.added.length} 譜面／${jacketNote}／削除曲として外した ${F.removed.length} 譜面${deletedTitles.size ? '' : '（削除曲の一覧を読み込めなかったため、外していません）'}`;
     }
 
     // 読み込み（公開中の表は、今回のファイル名の表 → なければ今使っている日本版の表）
     (async () => {
       try {
-        const [o, prev, info] = await Promise.all([
+        const [o, prev, info, prevJackets, deleted] = await Promise.all([
           getJson(OTOGE_URL),
           getJson(SITE + 'consts/' + fileNameNow(), true).then((x) => x ?? getJson(SITE + 'consts/maimai_consts_magical.json', true)),
           getJson(SITE + 'consts/maimai_song_info.json', true),
+          getJson(SITE + 'maimai_jackets.json', true),
+          getJson(OTOGE_DELETED_URL, true).catch((err) => { console.warn('削除曲の一覧を読み込めませんでした', err); return null; }),
         ]);
         if (!Array.isArray(o)) throw new Error('OTOGE DB のデータの形が想定と違います');
         songs = o; prevTable = prev && typeof prev === 'object' ? prev : null; baseBpm = flattenBpm(info);
+        deletedTitles = new Set([...(Array.isArray(deleted) ? deleted : []), ...o.filter((x) => x.deleted_date)].map((x) => x.title));
+        await finJackets(prevJackets);
         verInput.addEventListener('change', () => finRender()); // ファイル名を変えたら、ダウンロードの名前も変える
         finRender();
       } catch (err) {
         finStatus.style.color = '#C0303A';
-        finStatus.textContent = `突き合わせのデータを読み込めませんでした（${err.message}）。下の「OTOGE DB と比べて直す（作業ページを開く）」を使ってください。`;
+        finStatus.textContent = `突き合わせのデータを読み込めませんでした（${err.message}）。下の「OTOGE DB と比べて直す（作業ページを開く）」を使ってください。ジャケット対応表は、公式サイト（maimai.sega.jp）で collect_jackets.js を実行して作れます。`;
         console.error(err);
       }
     })();

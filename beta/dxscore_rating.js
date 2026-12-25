@@ -281,6 +281,7 @@
 
   // おすすめ楽曲：ランキング集計のデータ（譜面ごとの取りやすさ）の置き場所
   const RANKING_STATS_DIR = 'https://n4f1316.github.io/dxscore-tools/ranking/';
+  const SONG_INFO_URL = 'https://n4f1316.github.io/dxscore-tools/consts/maimai_song_info.json'; // 曲ごとの BPM（おすすめ楽曲に表示）
   const SHOW_RECOMMEND = true; // おすすめ楽曲のボタンを出すか
   const RECOMMEND_COUNT = 30; // 表示するおすすめ楽曲の数
   const RECOMMEND_MAX_FROM = 11.5; // ☆7まで のレートがこれ以上の人にだけ、理論値（☆7）を目標にした譜面もおすすめする
@@ -613,6 +614,7 @@
       border: 1px solid transparent; color: #fff; white-space: nowrap;
     }
     .dxr-rare { background: transparent; color: var(--gold); border-color: var(--gold); }
+    .dxr-bpm { background: transparent; color: var(--sub); border-color: transparent; padding-left: 2px; }
     .dxr-kind-DX { background: transparent; color: var(--dx); border-color: var(--dx); }
     .dxr-kind-ST { background: transparent; color: var(--st); border-color: var(--st); }
     .dxr-kind-unknown { background: transparent; color: var(--sub); border-color: var(--line); }
@@ -1071,6 +1073,45 @@
       list.appendChild(row);
     });
     return list;
+  }
+
+  // ===== 楽曲の BPM =====
+  // BPM の表を「曲名 → [{ bpm, kind, masterMax }]」にする（同名の曲は複数）
+  //   今の形 {"曲名": 180, "曲名|ST|1839": 198} と、前の形 {"曲名": {main: 180, …}} のどちらも読める
+  function readSongInfo(info) {
+    const map = new Map();
+    const add = (title, bpm, kind, masterMax) => {
+      if (typeof bpm !== 'number' || !(bpm > 0)) return;
+      if (!map.has(title)) map.set(title, []);
+      map.get(title).push({ bpm, kind: kind || null, masterMax: masterMax || null });
+    };
+    for (const [k, v] of Object.entries(info || {})) {
+      if (Array.isArray(v)) { v.forEach((x) => add(k, x && x.main, x && x.kind, x && x.masterMax)); continue; }
+      const bpm = typeof v === 'number' ? v : v && v.main;
+      const p = k.split('|');
+      if (p.length === 3) add(p[0], bpm, p[1], Number(p[2])); else add(k, bpm);
+    }
+    return map;
+  }
+  // その譜面の曲の BPM（分からなければ null）。同名の別曲は、MASTER の最大値か、ジャンルで見分ける
+  function bpmOf(map, overrides, s, genre) {
+    const list = map?.get(s.name);
+    if (!list) return null;
+    if (new Set(list.map((x) => x.bpm)).size === 1) return list[0].bpm;
+    const hits = list.filter((x) => (s.diff === 'MASTER' && s.max && x.kind === s.kind && x.masterMax === s.max)
+      || (genre && overrides?.[`${s.name}|${x.kind}|MASTER|${x.masterMax}`] === genre));
+    return hits.length === 1 ? hits[0].bpm : null;
+  }
+
+  // BPM の表を一度だけ読み込む（読めなければ空。BPM を出さないだけで、ほかの表示は続ける）
+  let songBpm = null;
+  let songBpmPromise = null;
+  function loadSongBpm() {
+    songBpmPromise ??= fetch(SONG_INFO_URL + '?' + Date.now())
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch((e) => { console.warn('BPM の表を読み込めませんでした', e); return {}; })
+      .then((info) => { songBpm = readSongInfo(info); });
+    return songBpmPromise;
   }
 
   // 「曲名 → 画像ファイル名」の対応表を読み込む（同名の別曲は null で登録されている）
@@ -2299,6 +2340,8 @@
           el('span', `dxr-chip dxr-diff-${s.diff.replace(':', '').toUpperCase()}`, s.diff),
           el('span', `dxr-chip dxr-const${s.estimated ? ' is-est' : ''}`, `${s.c.toFixed(1)}${s.estimated ? '*' : ''}`)
         );
+        const bpm = bpmOf(songBpm, jacketOverrides, s, song?.genre);
+        if (bpm) meta.appendChild(el('span', 'dxr-chip dxr-bpm', `BPM ${bpm}`));
         const goal = el('div', 'dxr-rec-goal');
         const nowPill = el('span', `dxr-star-pill ${starClass(Math.floor(r.now / 10))}`, `☆${starDisplay(s.cur, s.max)}`);
         const tgtPill = el('span', `dxr-star-pill ${starClass(r.targetTenths / 10)}`, `☆${(r.targetTenths / 10).toFixed(1)}`);
@@ -2314,6 +2357,7 @@
       listBox.replaceChildren(list);
     }
     render();
+    if (!songBpm) loadSongBpm().then(render); // BPM は別に読み込み、届いたら表示し直す
     return box;
   }
 
